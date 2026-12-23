@@ -1,0 +1,52 @@
+# Toolchains, SDKs, and model downloads (fetched/installed locally)
+.toolchain/
+
+# Build deliverables & portable ZIP / Inno Setup executables (> 100 MB)
+dist/
+
+# Visual C++ intermediate objects, DLLs, EXEs, libs, debug symbols
+*.obj
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.old.*
+native-ai/build/
+native-ai/probe/*.dll
+native-ai/probe/*.exe
+native-ai/probe/*.mp4
+native-ai/probe/*.png
+native-vcam/build/
+
+# Desktop (Vite / React / Tauri / Rust)
+desktop/node_modules/
+desktop/dist/
+desktop/src-tauri/target/
+desktop/src-tauri/resources/*.jar
+desktop/src-tauri/gen/schemas/
+
+# Android app & DEX server build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android-server/build/
+
+# Runtime user config, logs, pairing state, and credentials
+logs/
+config/
+*.log
+*.keystore
+*.jks
+.env
+.env.*
+paired_devices.json
+samcam.json
+effects.json
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

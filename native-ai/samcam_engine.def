@@ -1,0 +1,15 @@
+EXPORTS
+    samcam_engine_create
+    samcam_engine_destroy
+    samcam_engine_push_video_packet
+    samcam_engine_push_raw_bgra
+    samcam_engine_push_seg_mask
+    samcam_engine_push_audio_pcm
+    samcam_engine_set_config
+    samcam_engine_copy_preview_rgba
+    samcam_engine_capture_screenshot
+    samcam_engine_start_recording
+    samcam_engine_pause_recording
+    samcam_engine_stop_recording
+    samcam_engine_get_stats
+    samcam_engine_set_mf_virtualcam
