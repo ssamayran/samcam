@@ -1126,7 +1126,7 @@ export const SettingsPage: React.FC<{
             { key: "preferUsb" as const, label: "Prefer USB over Wi-Fi for lowest latency" },
             { key: "autoReconnect" as const, label: "Automatic reconnect & USB → Wi-Fi seamless failover" },
             { key: "autoUpgradeToUsb" as const, label: "Upgrade Wi-Fi session to USB automatically when cable is plugged" },
-            { key: "audioEnabled" as const, label: "Stream phone microphone audio alongside video" },
+            { key: "audioEnabled" as const, label: "Enable Phone Audio (Mic) — OFF by default so OK Google / Gemini stays free" },
             { key: "noiseSuppression" as const, label: "Enable noise suppression on phone microphone" },
             { key: "echoReduction" as const, label: "Enable hardware acoustic echo cancellation" },
           ].map((item) => (

@@ -17,6 +17,7 @@ import { usePreviewSocket } from "../hooks/usePreviewSocket";
 interface PreviewCanvasProps {
   telemetry: TelemetrySnapshot;
   effects: VideoEffectConfig;
+  audioEnabled: boolean;
   devices: DiscoveredDevice[];
   focusPeaking: boolean;
   onToggleFocusPeaking: () => void;
@@ -30,6 +31,7 @@ type AspectMode = "fit" | "16:9" | "4:3" | "9:16" | "1:1";
 export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
   telemetry,
   effects,
+  audioEnabled,
   devices,
   focusPeaking,
   onToggleFocusPeaking,
@@ -232,6 +234,30 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
               className="absolute w-12 h-12 -ml-6 -mt-6 rounded-lg border-2 border-amber-400 pointer-events-none animate-ping"
               style={{ left: `${focusReticle.x}%`, top: `${focusReticle.y}%` }}
             />
+          )}
+
+          {/* Top-Left Compact Floating Status Badge */}
+          <div className="absolute top-3 left-3 flex items-center gap-2 px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-md border border-white/10 text-[10px] font-mono text-slate-200 pointer-events-none">
+            <span>{telemetry.inWidth > 0 ? `${telemetry.inWidth}×${telemetry.inHeight}` : "—"} · {telemetry.fps ? `${telemetry.fps.toFixed(0)} FPS` : "—"}</span>
+            <span className="text-white/25">|</span>
+            <span className={effects.autoFrameEnabled ? "text-emerald-400" : "text-slate-400"}>
+              {effects.autoFrameEnabled ? "AI TRACK ON" : "AI TRACK OFF"}
+            </span>
+            <span className="text-white/25">|</span>
+            <span className={audioEnabled ? "text-sky-400" : "text-amber-300"}>
+              {audioEnabled ? "MIC ON" : "MIC OFF"}
+            </span>
+          </div>
+
+          {/* Top-Right Toggleable Live Performance Overlay */}
+          {effects.perfOverlay && (
+            <div className="absolute top-3 right-3 flex items-center gap-2.5 px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur-md border border-sky-400/25 text-[10px] font-mono text-slate-200 pointer-events-none">
+              <span className="text-sky-300">{telemetry.fps.toFixed(1)} FPS</span>
+              <span className="text-white/25">·</span>
+              <span className="text-amber-300">{telemetry.latencyMs.toFixed(0)} ms</span>
+              <span className="text-white/25">·</span>
+              <span className="text-emerald-300">GPU {(telemetry.gpuUtilPct ?? 0).toFixed(0)}%</span>
+            </div>
           )}
 
           {/* Bottom-Left Overlay Diagnostics Pill */}

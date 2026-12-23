@@ -77,7 +77,7 @@ pub struct PairedDevice {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct VideoEffectConfig {
     pub bg_mode: String,        // "off" | "blur" | "image" | "video" | "solid" | "transparent" | "dim" | "greenscreen"
     pub seg_engine: String,     // "auto" | "pc_quality" | "pc_fast" | "phone"
@@ -106,6 +106,21 @@ pub struct VideoEffectConfig {
     pub mic_gain: f32,
     pub mic_muted: bool,
     pub noise_suppression: bool,
+    pub skin_smooth_enabled: bool,
+    pub skin_smooth_intensity: f32,
+    pub skin_smooth_detail: f32,
+    pub eye_contact_enabled: bool,
+    pub eye_contact_strength: f32,
+    pub auto_light_enabled: bool,
+    pub auto_light_strength: f32,
+    pub auto_light_warmth: f32,
+    pub auto_frame_smoothness: f32,
+    pub auto_frame_deadzone: f32,
+    pub lut_preset: String, // "none" | "clean_studio" | "moody_film" | "cyberpunk_cool" | "warm_creator" | "monochrome"
+    pub film_grain: f32,
+    pub privacy_mode: String, // "off" | "freeze" | "brb"
+    pub auto_pause_away_sec: u32,
+    pub perf_overlay: bool,
 }
 
 impl Default for VideoEffectConfig {
@@ -138,6 +153,21 @@ impl Default for VideoEffectConfig {
             mic_gain: 1.0,
             mic_muted: false,
             noise_suppression: true,
+            skin_smooth_enabled: false,
+            skin_smooth_intensity: 0.45,
+            skin_smooth_detail: 0.65,
+            eye_contact_enabled: false,
+            eye_contact_strength: 0.5,
+            auto_light_enabled: false,
+            auto_light_strength: 0.45,
+            auto_light_warmth: 0.1,
+            auto_frame_smoothness: 0.55,
+            auto_frame_deadzone: 0.04,
+            lut_preset: "none".into(),
+            film_grain: 0.0,
+            privacy_mode: "off".into(),
+            auto_pause_away_sec: 0,
+            perf_overlay: false,
         }
     }
 }

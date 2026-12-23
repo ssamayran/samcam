@@ -16,6 +16,7 @@ import { TopBar } from "./components/TopBar";
 import { Sidebar } from "./components/Sidebar";
 import { PreviewCanvas } from "./components/PreviewCanvas";
 import { CameraControlPanel } from "./components/CameraControlPanel";
+import { ProFxPanel } from "./components/ProFxPanel";
 import { BottomBar } from "./components/BottomBar";
 import {
   DashboardPage,
@@ -117,6 +118,21 @@ export function App() {
     micGain: 1,
     micMuted: false,
     noiseSuppression: true,
+    skinSmoothEnabled: false,
+    skinSmoothIntensity: 0.45,
+    skinSmoothDetail: 0.65,
+    eyeContactEnabled: false,
+    eyeContactStrength: 0.5,
+    autoLightEnabled: false,
+    autoLightStrength: 0.4,
+    autoLightWarmth: 0.1,
+    autoFrameSmoothness: 0.75,
+    autoFrameDeadzone: 0.08,
+    lutPreset: "none",
+    filmGrain: 0,
+    privacyMode: "off",
+    autoPauseAwaySec: 0,
+    perfOverlay: false,
   });
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsReport | null>(null);
@@ -152,6 +168,23 @@ export function App() {
     setToast({ kind, text, hint });
     setTimeout(() => setToast((cur) => (cur?.text === text ? null : cur)), 5000);
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setEffects((prev) => {
+          const nextMode: "off" | "brb" = prev.privacyMode === "off" ? "brb" : "off";
+          const next = { ...prev, privacyMode: nextMode };
+          invoke("set_effects", { effects: next }).catch(() => {});
+          notify("ok", nextMode === "brb" ? "Privacy BRB Slate ON" : "Privacy BRB Slate OFF");
+          return next;
+        });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [notify]);
 
   useEffect(() => {
     (async () => {
@@ -381,45 +414,66 @@ export function App() {
         />
 
         <main className="flex-1 flex min-w-0 min-h-0">
-          <AnimatePresence mode="wait">
-            {activeTab === "studio" && (
-              <motion.div
-                key="studio"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.14 }}
-                className="flex-1 flex min-w-0 min-h-0"
-              >
-                <PreviewCanvas
-                  telemetry={telemetry}
-                  effects={effects}
-                  devices={devices}
-                  focusPeaking={controls.focusPeaking}
-                  onToggleFocusPeaking={() =>
-                    setControls((c) => ({ ...c, focusPeaking: !c.focusPeaking }))
-                  }
-                  onTapToFocus={(x, y) => sendControl({ cmd: "tap_to_focus", x, y })}
-                  onConnectDevice={(id) => handleConnectDevice(id)}
-                  onZoomWheel={(delta) => {
-                    const cap = telemetry.cameras.find((c) => c.id === telemetry.activeCameraId);
-                    const minZ = cap?.minZoom ?? 1;
-                    const maxZ = cap?.maxZoom ?? 4;
-                    const nextZ = Math.max(minZ, Math.min(maxZ, Number((controls.zoom + delta).toFixed(2))));
-                    handleUpdateControls({ zoom: nextZ }, { cmd: "set_zoom", zoom: nextZ });
-                  }}
-                />
-                <CameraControlPanel
-                  telemetry={telemetry}
-                  controls={controls}
-                  effects={effects}
-                  onUpdateControls={handleUpdateControls}
-                  onSwitchCamera={(cameraId) => sendControl({ cmd: "set_camera", cameraId })}
-                  onUpdateStreamFormat={handleUpdateStreamFormat}
-                  onUpdateEffects={handleUpdateEffects}
-                />
-              </motion.div>
-            )}
+          {/* Persistent Live Camera Preview — always visible across all tabs */}
+          <PreviewCanvas
+            telemetry={telemetry}
+            effects={effects}
+            audioEnabled={settings?.audioEnabled ?? false}
+            devices={devices}
+            focusPeaking={controls.focusPeaking}
+            onToggleFocusPeaking={() =>
+              setControls((c) => ({ ...c, focusPeaking: !c.focusPeaking }))
+            }
+            onTapToFocus={(x, y) => sendControl({ cmd: "tap_to_focus", x, y })}
+            onConnectDevice={(id) => handleConnectDevice(id)}
+            onZoomWheel={(delta) => {
+              const cap = telemetry.cameras.find((c) => c.id === telemetry.activeCameraId);
+              const minZ = cap?.minZoom ?? 1;
+              const maxZ = cap?.maxZoom ?? 4;
+              const nextZ = Math.max(minZ, Math.min(maxZ, Number((controls.zoom + delta).toFixed(2))));
+              handleUpdateControls({ zoom: nextZ }, { cmd: "set_zoom", zoom: nextZ });
+            }}
+          />
+
+          {/* Persistent Right-Hand Side Drawer */}
+          <div className="w-[400px] shrink-0 border-l border-white/[0.07] bg-[#0B0D13] flex flex-col min-h-0 overflow-y-auto">
+            <AnimatePresence mode="wait">
+              {activeTab === "studio" && (
+                <motion.div
+                  key="studio"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  transition={{ duration: 0.12 }}
+                  className="flex-1 flex flex-col min-h-0"
+                >
+                  <CameraControlPanel
+                    telemetry={telemetry}
+                    controls={controls}
+                    effects={effects}
+                    onUpdateControls={handleUpdateControls}
+                    onSwitchCamera={(cameraId) => sendControl({ cmd: "set_camera", cameraId })}
+                    onUpdateStreamFormat={handleUpdateStreamFormat}
+                    onUpdateEffects={handleUpdateEffects}
+                  />
+                </motion.div>
+              )}
+
+              {activeTab === "profx" && (
+                <motion.div
+                  key="profx"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  transition={{ duration: 0.12 }}
+                  className="flex-1 flex flex-col min-h-0"
+                >
+                  <ProFxPanel
+                    effects={effects}
+                    onUpdateEffects={handleUpdateEffects}
+                  />
+                </motion.div>
+              )}
 
             {activeTab === "dashboard" && (
               <DashboardPage
@@ -569,7 +623,8 @@ export function App() {
                 onRunDiagnostics={handleRunDiagnostics}
               />
             )}
-          </AnimatePresence>
+            </AnimatePresence>
+          </div>
         </main>
       </div>
 

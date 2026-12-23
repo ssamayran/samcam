@@ -173,7 +173,7 @@ pub fn default_settings() -> AppSettings {
         recording_dir: videos.to_string_lossy().to_string(),
         screenshot_dir: pics.to_string_lossy().to_string(),
         auto_cleanup_days: 0,
-        audio_enabled: true,
+        audio_enabled: false,
         echo_reduction: true,
         noise_suppression: true,
     }

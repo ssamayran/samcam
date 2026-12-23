@@ -373,11 +373,25 @@ fn get_settings(state: State<'_, Arc<AppSharedState>>) -> AppSettings {
 
 #[tauri::command]
 fn update_settings(state: State<'_, Arc<AppSharedState>>, settings: AppSettings) -> Result<(), String> {
+    let prev_audio = state.settings.lock().unwrap().audio_enabled;
     save_settings(&state.paths, &settings)?;
     *state.settings.lock().unwrap() = settings.clone();
     if settings.auto_cleanup_days > 0 {
         run_auto_cleanup(&settings.recording_dir, settings.auto_cleanup_days);
         run_auto_cleanup(&settings.screenshot_dir, settings.auto_cleanup_days);
+    }
+    if prev_audio != settings.audio_enabled {
+        let muted = state.effects.lock().unwrap().mic_muted;
+        let _ = send_control_json(
+            &state,
+            serde_json::json!({
+                "cmd": "set_audio",
+                "enabled": settings.audio_enabled,
+                "muted": muted,
+                "noiseSuppression": settings.noise_suppression,
+                "echoCancel": settings.echo_reduction
+            }),
+        );
     }
     Ok(())
 }

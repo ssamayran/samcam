@@ -105,7 +105,7 @@ $defCfgJson = @'
   "recordingDir": "",
   "screenshotDir": "",
   "autoCleanupDays": 0,
-  "audioEnabled": true,
+  "audioEnabled": false,
   "echoReduction": true,
   "noiseSuppression": true
 }

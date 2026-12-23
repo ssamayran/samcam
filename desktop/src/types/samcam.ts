@@ -1,6 +1,7 @@
 export type NavTab =
   | "dashboard"
   | "studio"
+  | "profx"
   | "devices"
   | "effects"
   | "recording"
@@ -105,6 +106,21 @@ export interface VideoEffectConfig {
   micGain: number;
   micMuted: boolean;
   noiseSuppression: boolean;
+  skinSmoothEnabled: boolean;
+  skinSmoothIntensity: number;
+  skinSmoothDetail: number;
+  eyeContactEnabled: boolean;
+  eyeContactStrength: number;
+  autoLightEnabled: boolean;
+  autoLightStrength: number;
+  autoLightWarmth: number;
+  autoFrameSmoothness: number;
+  autoFrameDeadzone: number;
+  lutPreset: "none" | "clean_studio" | "moody_film" | "cyberpunk_cool" | "warm_creator" | "monochrome";
+  filmGrain: number;
+  privacyMode: "off" | "freeze" | "brb";
+  autoPauseAwaySec: number;
+  perfOverlay: boolean;
 }
 
 export interface AppSettings {

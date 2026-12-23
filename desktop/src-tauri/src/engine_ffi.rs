@@ -36,6 +36,20 @@ pub struct NativeVideoConfig {
     pub mic_gain: c_float,
     pub mic_muted: c_int,
     pub noise_suppression: c_int,
+    pub skin_smooth_enabled: c_int,
+    pub skin_smooth_intensity: c_float,
+    pub skin_smooth_detail: c_float,
+    pub eye_contact_enabled: c_int,
+    pub eye_contact_strength: c_float,
+    pub auto_light_enabled: c_int,
+    pub auto_light_strength: c_float,
+    pub auto_light_warmth: c_float,
+    pub auto_frame_smoothness: c_float,
+    pub auto_frame_deadzone: c_float,
+    pub lut_preset: c_int,
+    pub film_grain: c_float,
+    pub privacy_mode: c_int,
+    pub auto_pause_away_sec: c_int,
     pub bg_media_path: [u16; 512],
 }
 
@@ -297,6 +311,20 @@ impl NativeEngine {
         let copy_len = encoded.len().min(511);
         media_w[..copy_len].copy_from_slice(&encoded[..copy_len]);
 
+        let lut_preset = match cfg.lut_preset.as_str() {
+            "clean_studio" => 1,
+            "moody_film" => 2,
+            "cyberpunk_cool" => 3,
+            "warm_creator" => 4,
+            "monochrome" => 5,
+            _ => 0,
+        };
+        let privacy_mode = match cfg.privacy_mode.as_str() {
+            "freeze" => 1,
+            "brb" => 2,
+            _ => 0,
+        };
+
         let native = NativeVideoConfig {
             bg_mode,
             seg_engine,
@@ -325,6 +353,20 @@ impl NativeEngine {
             mic_gain: cfg.mic_gain,
             mic_muted: if cfg.mic_muted { 1 } else { 0 },
             noise_suppression: if cfg.noise_suppression { 1 } else { 0 },
+            skin_smooth_enabled: if cfg.skin_smooth_enabled { 1 } else { 0 },
+            skin_smooth_intensity: cfg.skin_smooth_intensity,
+            skin_smooth_detail: cfg.skin_smooth_detail,
+            eye_contact_enabled: if cfg.eye_contact_enabled { 1 } else { 0 },
+            eye_contact_strength: cfg.eye_contact_strength,
+            auto_light_enabled: if cfg.auto_light_enabled { 1 } else { 0 },
+            auto_light_strength: cfg.auto_light_strength,
+            auto_light_warmth: cfg.auto_light_warmth,
+            auto_frame_smoothness: cfg.auto_frame_smoothness,
+            auto_frame_deadzone: cfg.auto_frame_deadzone,
+            lut_preset,
+            film_grain: cfg.film_grain,
+            privacy_mode,
+            auto_pause_away_sec: cfg.auto_pause_away_sec as c_int,
             bg_media_path: media_w,
         };
         unsafe { (self.fn_set_config)(self.handle, &native) }

@@ -578,9 +578,16 @@ struct AiProcessor::Impl {
             targetCy = fb.y + fb.h * 0.5f + cfg.auto_frame_headroom * 0.3f;
         }
 
-        smoothCx += (targetCx - smoothCx) * 0.10f;
-        smoothCy += (targetCy - smoothCy) * 0.10f;
-        smoothZoom += (targetZoom - smoothZoom) * 0.10f;
+        float deadzone = std::clamp(cfg.auto_frame_deadzone, 0.0f, 0.25f);
+        float dx = targetCx - smoothCx;
+        float dy = targetCy - smoothCy;
+        if (std::fabs(dx) < deadzone) dx = 0.0f;
+        if (std::fabs(dy) < deadzone) dy = 0.0f;
+
+        float alpha = std::clamp(0.25f - cfg.auto_frame_smoothness * 0.21f, 0.03f, 0.30f);
+        smoothCx += dx * alpha;
+        smoothCy += dy * alpha;
+        smoothZoom += (targetZoom - smoothZoom) * alpha;
 
         if (smoothZoom <= 1.01f) {
             out.assign(src, src + static_cast<size_t>(w) * h * 4u);
@@ -610,8 +617,130 @@ struct AiProcessor::Impl {
         }
     }
 
+    void ApplySkinSmoothing(uint8_t* buf, uint32_t w, uint32_t h, const SamcamVideoConfig& cfg) {
+        if (!cfg.skin_smooth_enabled || cfg.skin_smooth_intensity <= 0.01f) return;
+        const float intensity = std::clamp(cfg.skin_smooth_intensity, 0.0f, 1.0f);
+        const float detailKeep = std::clamp(cfg.skin_smooth_detail, 0.0f, 1.0f);
+
+        // Downscale 2x for fast edge-preserving skin blur
+        const uint32_t dw = std::max(32u, w / 2u);
+        const uint32_t dh = std::max(32u, h / 2u);
+        bgDown.resize(static_cast<size_t>(dw) * dh * 4u);
+        for (uint32_t y = 0; y < dh; ++y) {
+            const uint8_t* srow = buf + static_cast<size_t>(std::min(h - 1, y * 2u)) * w * 4u;
+            uint8_t* drow = bgDown.data() + static_cast<size_t>(y) * dw * 4u;
+            for (uint32_t x = 0; x < dw; ++x) {
+                const uint8_t* p = srow + std::min(w - 1, x * 2u) * 4u;
+                drow[x * 4 + 0] = p[0];
+                drow[x * 4 + 1] = p[1];
+                drow[x * 4 + 2] = p[2];
+                drow[x * 4 + 3] = 255;
+            }
+        }
+        int rad = std::clamp(static_cast<int>(2 + intensity * 6.0f), 2, 8);
+        FastBoxBlurBGRA(bgDown, bgTmp, dw, dh, rad);
+
+        for (uint32_t y = 0; y < h; ++y) {
+            const uint8_t* brow = bgDown.data() + static_cast<size_t>(std::min(dh - 1, y / 2u)) * dw * 4u;
+            uint8_t* drow = buf + static_cast<size_t>(y) * w * 4u;
+            for (uint32_t x = 0; x < w; ++x) {
+                uint8_t* p = drow + x * 4u;
+                const uint8_t* bp = brow + std::min(dw - 1, x / 2u) * 4u;
+
+                // YCbCr skin-tone mask
+                float r = p[2], g = p[1], b = p[0];
+                float cb = 128.0f - 0.168736f * r - 0.331264f * g + 0.5f * b;
+                float cr = 128.0f + 0.5f * r - 0.418688f * g - 0.081312f * b;
+                if (cb >= 77.0f && cb <= 127.0f && cr >= 133.0f && cr <= 173.0f) {
+                    // Edge-preserving check: avoid blurring sharp hair/eye edges
+                    int diff = std::abs(static_cast<int>(p[0]) - static_cast<int>(bp[0])) +
+                               std::abs(static_cast<int>(p[1]) - static_cast<int>(bp[1])) +
+                               std::abs(static_cast<int>(p[2]) - static_cast<int>(bp[2]));
+                    float edgeFactor = std::clamp(1.0f - (diff / 140.0f) * (0.4f + detailKeep * 0.6f), 0.0f, 1.0f);
+                    float blend = intensity * edgeFactor * 0.82f;
+                    p[0] = ClampFloatU8(p[0] + (bp[0] - p[0]) * blend);
+                    p[1] = ClampFloatU8(p[1] + (bp[1] - p[1]) * blend);
+                    p[2] = ClampFloatU8(p[2] + (bp[2] - p[2]) * blend);
+                }
+            }
+        }
+    }
+
+    void ApplyAutoLighting(uint8_t* buf, uint32_t w, uint32_t h, const SamcamVideoConfig& cfg) {
+        if (!cfg.auto_light_enabled || cfg.auto_light_strength <= 0.01f) return;
+        const float str = std::clamp(cfg.auto_light_strength, 0.0f, 1.0f);
+        const float warm = std::clamp(cfg.auto_light_warmth, -1.0f, 1.0f);
+        FaceBox fb;
+        {
+            std::lock_guard<std::mutex> lk(faceMu);
+            fb = lastFace;
+        }
+        float cx = fb.valid ? (fb.x + fb.w * 0.5f) : 0.5f;
+        float cy = fb.valid ? (fb.y + fb.h * 0.45f) : 0.42f;
+        float rad = fb.valid ? std::max(0.22f, fb.w * 1.4f) : 0.35f;
+        float invRad2 = 1.0f / (rad * rad);
+
+        for (uint32_t y = 0; y < h; ++y) {
+            float ny = static_cast<float>(y) / h;
+            float dy = ny - cy;
+            uint8_t* row = buf + static_cast<size_t>(y) * w * 4u;
+            for (uint32_t x = 0; x < w; ++x) {
+                float nx = static_cast<float>(x) / w;
+                float dx = nx - cx;
+                float d2 = dx * dx + dy * dy;
+                float glow = std::max(0.0f, 1.0f - d2 * invRad2);
+                float boost = 1.0f + str * (0.20f + 0.35f * glow);
+                uint8_t* p = row + x * 4u;
+                // Shadow lift + subtle studio key-light warmth
+                float b = p[0] * boost + str * 10.0f * (1.0f - warm * 0.4f);
+                float g = p[1] * boost + str * 10.0f;
+                float r = p[2] * boost + str * 10.0f * (1.0f + warm * 0.5f);
+                p[0] = ClampFloatU8(b);
+                p[1] = ClampFloatU8(g);
+                p[2] = ClampFloatU8(r);
+            }
+        }
+    }
+
+    void ApplyEyeContact(uint8_t* buf, uint32_t w, uint32_t h, const SamcamVideoConfig& cfg) {
+        if (!cfg.eye_contact_enabled || cfg.eye_contact_strength <= 0.01f) return;
+        FaceBox fb;
+        {
+            std::lock_guard<std::mutex> lk(faceMu);
+            fb = lastFace;
+        }
+        if (!fb.valid) return;
+        // Subtle horizontal/vertical gaze centering in the upper-middle eye band
+        int x0 = std::clamp(static_cast<int>((fb.x + fb.w * 0.18f) * w), 4, static_cast<int>(w) - 5);
+        int x1 = std::clamp(static_cast<int>((fb.x + fb.w * 0.82f) * w), x0 + 4, static_cast<int>(w) - 4);
+        int y0 = std::clamp(static_cast<int>((fb.y + fb.h * 0.24f) * h), 4, static_cast<int>(h) - 5);
+        int y1 = std::clamp(static_cast<int>((fb.y + fb.h * 0.44f) * h), y0 + 4, static_cast<int>(h) - 4);
+
+        float offsetNorm = 0.5f - (fb.x + fb.w * 0.5f);
+        int shiftX = static_cast<int>(std::clamp(offsetNorm * 8.0f * cfg.eye_contact_strength, -4.0f, 4.0f));
+        int shiftY = static_cast<int>(std::clamp(-2.0f * cfg.eye_contact_strength, -3.0f, 0.0f));
+        if (shiftX == 0 && shiftY == 0) return;
+
+        for (int y = y0; y < y1; ++y) {
+            int sy = std::clamp(y - shiftY, 0, static_cast<int>(h) - 1);
+            uint8_t* drow = buf + static_cast<size_t>(y) * w * 4u;
+            const uint8_t* srow = buf + static_cast<size_t>(sy) * w * 4u;
+            for (int x = x0; x < x1; ++x) {
+                int sx = std::clamp(x - shiftX, 0, static_cast<int>(w) - 1);
+                float alpha = 0.45f * cfg.eye_contact_strength;
+                uint8_t* dp = drow + x * 4u;
+                const uint8_t* sp = srow + sx * 4u;
+                dp[0] = ClampFloatU8(dp[0] + (sp[0] - dp[0]) * alpha);
+                dp[1] = ClampFloatU8(dp[1] + (sp[1] - dp[1]) * alpha);
+                dp[2] = ClampFloatU8(dp[2] + (sp[2] - dp[2]) * alpha);
+            }
+        }
+    }
+
     void ApplyColorAdjustments(uint8_t* buf, uint32_t w, uint32_t h, const SamcamVideoConfig& cfg) {
-        bool needColor = (std::fabs(cfg.brightness) > 0.005f ||
+        bool needColor = (cfg.lut_preset != 0 ||
+                          cfg.film_grain > 0.005f ||
+                          std::fabs(cfg.brightness) > 0.005f ||
                           std::fabs(cfg.contrast - 1.0f) > 0.005f ||
                           std::fabs(cfg.saturation - 1.0f) > 0.005f ||
                           std::fabs(cfg.gamma - 1.0f) > 0.005f ||
@@ -619,11 +748,27 @@ struct AiProcessor::Impl {
                           std::fabs(cfg.tint) > 0.005f);
         if (!needColor) return;
 
+        float lutContrast = cfg.contrast;
+        float lutSat = cfg.saturation;
+        float lutTemp = cfg.temperature;
+        float lutBright = cfg.brightness;
+        if (cfg.lut_preset == 1) { // Clean Studio
+            lutContrast *= 1.08f; lutSat *= 1.06f; lutBright += 0.03f;
+        } else if (cfg.lut_preset == 2) { // Moody Film
+            lutContrast *= 1.18f; lutSat *= 0.78f; lutBright -= 0.05f; lutTemp -= 0.10f;
+        } else if (cfg.lut_preset == 3) { // Cyberpunk Cool
+            lutContrast *= 1.15f; lutSat *= 1.25f; lutTemp -= 0.35f;
+        } else if (cfg.lut_preset == 4) { // Warm Creator
+            lutContrast *= 1.06f; lutSat *= 1.12f; lutTemp += 0.28f;
+        } else if (cfg.lut_preset == 5) { // Monochrome
+            lutContrast *= 1.20f; lutSat = 0.0f;
+        }
+
         // Precompute gamma LUT
         uint8_t gammaLut[256];
         const float invGamma = 1.0f / std::clamp(cfg.gamma, 0.4f, 2.5f);
-        const float contrast = std::clamp(cfg.contrast, 0.3f, 2.5f);
-        const float bright = cfg.brightness * 128.0f;
+        const float contrast = std::clamp(lutContrast, 0.3f, 2.5f);
+        const float bright = lutBright * 128.0f;
 
         for (int i = 0; i < 256; ++i) {
             float v = (i - 128.0f) * contrast + 128.0f + bright;
@@ -631,10 +776,12 @@ struct AiProcessor::Impl {
             gammaLut[i] = ClampFloatU8(std::pow(v, invGamma) * 255.0f);
         }
 
-        const float sat = std::clamp(cfg.saturation, 0.0f, 2.5f);
-        const float tempR = cfg.temperature * 28.0f;
-        const float tempB = -cfg.temperature * 28.0f;
+        const float sat = std::clamp(lutSat, 0.0f, 2.5f);
+        const float tempR = lutTemp * 28.0f;
+        const float tempB = -lutTemp * 28.0f;
         const float tintG = -cfg.tint * 20.0f;
+        const float grainAmp = std::clamp(cfg.film_grain, 0.0f, 1.0f) * 18.0f;
+        uint32_t seed = static_cast<uint32_t>(frameCounter * 747796405u + 2891336453u);
 
         const size_t n = static_cast<size_t>(w) * h;
         for (size_t i = 0; i < n; ++i) {
@@ -648,6 +795,11 @@ struct AiProcessor::Impl {
                 b = lum + (b - lum) * sat;
                 g = lum + (g - lum) * sat;
                 r = lum + (r - lum) * sat;
+            }
+            if (grainAmp > 0.1f) {
+                seed = seed * 1664525u + 1013904223u;
+                float nval = ((static_cast<int>((seed >> 24) & 0xFF) - 128) / 128.0f) * grainAmp;
+                b += nval; g += nval; r += nval;
             }
             p[0] = ClampFloatU8(b);
             p[1] = ClampFloatU8(g);
@@ -697,7 +849,13 @@ void AiProcessor::processFrame(
     outBGRA.resize(totalBytes);
     std::memcpy(outBGRA.data(), activeSrc, totalBytes);
 
-    // 3. Color adjustments on foreground subject / frame
+    // 3. Smart AI & Pro FX (Skin Smoothing, Auto-Lighting, Eye Contact, Color/LUT)
+    if ((cfg.eye_contact_enabled || cfg.auto_light_enabled) && !cfg.auto_frame_enabled && (m_impl->frameCounter % 6) == 0) {
+        m_impl->RunYuNetFaceDetect(outBGRA.data(), outW, outH);
+    }
+    m_impl->ApplySkinSmoothing(outBGRA.data(), outW, outH, cfg);
+    m_impl->ApplyAutoLighting(outBGRA.data(), outW, outH, cfg);
+    m_impl->ApplyEyeContact(outBGRA.data(), outW, outH, cfg);
     m_impl->ApplyColorAdjustments(outBGRA.data(), outW, outH, cfg);
 
     // 4. AI Background Segmentation & Compositing

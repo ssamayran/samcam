@@ -70,6 +70,20 @@ struct SamcamVideoConfig {
     float mic_gain;              // 0.0 .. 3.0
     int mic_muted;               // 0 or 1
     int noise_suppression;       // 0 or 1
+    int skin_smooth_enabled;     // 0 or 1
+    float skin_smooth_intensity; // 0.0 .. 1.0
+    float skin_smooth_detail;    // 0.0 .. 1.0
+    int eye_contact_enabled;     // 0 or 1
+    float eye_contact_strength;  // 0.0 .. 1.0
+    int auto_light_enabled;      // 0 or 1
+    float auto_light_strength;   // 0.0 .. 1.0
+    float auto_light_warmth;     // -1.0 .. 1.0
+    float auto_frame_smoothness; // 0.0 .. 1.0
+    float auto_frame_deadzone;   // 0.0 .. 0.25
+    int lut_preset;              // 0=none, 1=clean_studio, 2=moody_film, 3=cyberpunk_cool, 4=warm_creator, 5=monochrome
+    float film_grain;            // 0.0 .. 1.0
+    int privacy_mode;            // 0=off, 1=freeze, 2=brb
+    int auto_pause_away_sec;     // 0=off, >0 seconds
     wchar_t bg_media_path[512];
 };
 

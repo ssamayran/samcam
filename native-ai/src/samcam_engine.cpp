@@ -64,6 +64,9 @@ struct SamcamEngine {
     std::mutex procMu;
     std::vector<uint8_t> decodedBGRA;
     std::vector<uint8_t> processedBGRA;
+    std::vector<uint8_t> frozenBGRA;
+    uint32_t frozenW = 0, frozenH = 0;
+    std::chrono::steady_clock::time_point lastFaceTime = std::chrono::steady_clock::now();
     uint32_t lastOutW = 0, lastOutH = 0;
 
     // Preview double-buffer (RGBA8 for WebGL2 / Canvas2D)
@@ -236,6 +239,11 @@ struct SamcamEngine {
     static bool NeedsAiOrTransform(const SamcamVideoConfig& c) {
         return c.bg_mode != SAMCAM_BG_OFF ||
                c.auto_frame_enabled != 0 ||
+               c.skin_smooth_enabled != 0 ||
+               c.eye_contact_enabled != 0 ||
+               c.auto_light_enabled != 0 ||
+               c.lut_preset != 0 ||
+               c.film_grain > 0.005f ||
                (c.rotate_deg % 360) != 0 ||
                c.flip_h != 0 ||
                c.flip_v != 0 ||
@@ -253,6 +261,28 @@ struct SamcamEngine {
         {
             std::lock_guard<std::mutex> lk(cfgMu);
             c = cfg;
+        }
+
+        // Privacy BRB / Blackout mode
+        if (c.privacy_mode == 2) {
+            uint32_t bw = w > 0 ? w : 1280;
+            uint32_t bh = h > 0 ? h : 720;
+            processedBGRA.resize(static_cast<size_t>(bw) * bh * 4u);
+            samcam::RenderStandbyBGRA32(processedBGRA.data(), bw, bh, GetTickCount64());
+            lastOutW = bw;
+            lastOutH = bh;
+            PublishToVirtualCam(processedBGRA.data(), bw, bh, c.virtual_cam_enabled != 0);
+            PublishToPreview(processedBGRA.data(), bw, bh, c);
+            return;
+        }
+
+        // Privacy Freeze mode
+        if (c.privacy_mode == 1 && !frozenBGRA.empty() && frozenW > 0 && frozenH > 0) {
+            lastOutW = frozenW;
+            lastOutH = frozenH;
+            PublishToVirtualCam(frozenBGRA.data(), frozenW, frozenH, c.virtual_cam_enabled != 0);
+            PublishToPreview(frozenBGRA.data(), frozenW, frozenH, c);
+            return;
         }
 
         const uint8_t* outPtr = bgra;
@@ -275,6 +305,32 @@ struct SamcamEngine {
                             processedBGRA, outW, outH, aMs);
             outPtr = processedBGRA.data();
         }
+
+        // Auto-pause / dim if user steps away for > auto_pause_away_sec
+        if (c.auto_pause_away_sec > 0) {
+            auto fb = ai.lastFace();
+            auto now = std::chrono::steady_clock::now();
+            if (fb.valid) {
+                lastFaceTime = now;
+            } else if (std::chrono::duration_cast<std::chrono::seconds>(now - lastFaceTime).count() >= c.auto_pause_away_sec) {
+                if (outPtr != processedBGRA.data()) {
+                    processedBGRA.assign(outPtr, outPtr + static_cast<size_t>(outW) * outH * 4u);
+                    outPtr = processedBGRA.data();
+                }
+                const size_t n = static_cast<size_t>(outW) * outH * 4u;
+                for (size_t i = 0; i < n; i += 4) {
+                    processedBGRA[i] = static_cast<uint8_t>(processedBGRA[i] >> 2);
+                    processedBGRA[i + 1] = static_cast<uint8_t>(processedBGRA[i + 1] >> 2);
+                    processedBGRA[i + 2] = static_cast<uint8_t>(processedBGRA[i + 2] >> 2);
+                }
+            }
+        }
+
+        // Cache latest frame for instant Privacy Freeze
+        frozenW = outW;
+        frozenH = outH;
+        frozenBGRA.assign(outPtr, outPtr + static_cast<size_t>(outW) * outH * 4u);
+
         lastOutW = outW;
         lastOutH = outH;
 
