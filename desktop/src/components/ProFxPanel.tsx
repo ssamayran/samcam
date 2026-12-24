@@ -13,6 +13,7 @@ import {
   FlipHorizontal,
 } from "lucide-react";
 import { VideoEffectConfig } from "../types/samcam";
+import { NumericSlider } from "./NumericSlider";
 
 interface ProFxPanelProps {
   effects: VideoEffectConfig;
@@ -78,36 +79,24 @@ export const ProFxPanel: React.FC<ProFxPanelProps> = ({ effects, onUpdateEffects
           />
         </div>
         <div className="space-y-2">
-          <div>
-            <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-              <span>Smoothing Intensity</span>
-              <span className="font-mono text-sky-300">{Math.round(effects.skinSmoothIntensity * 100)}%</span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={effects.skinSmoothIntensity}
-              onChange={(e) => onUpdateEffects({ skinSmoothIntensity: Number(e.target.value) })}
-              className="w-full studio-slider"
-            />
-          </div>
-          <div>
-            <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-              <span>Sharpness / Detail Preservation</span>
-              <span className="font-mono text-sky-300">{Math.round(effects.skinSmoothDetail * 100)}%</span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={effects.skinSmoothDetail}
-              onChange={(e) => onUpdateEffects({ skinSmoothDetail: Number(e.target.value) })}
-              className="w-full studio-slider"
-            />
-          </div>
+          <NumericSlider
+            label="Smoothing Intensity"
+            value={Math.round(effects.skinSmoothIntensity * 100)}
+            min={0}
+            max={100}
+            step={5}
+            unit="%"
+            onChange={(v) => onUpdateEffects({ skinSmoothIntensity: v / 100 })}
+          />
+          <NumericSlider
+            label="Sharpness / Detail Preservation"
+            value={Math.round(effects.skinSmoothDetail * 100)}
+            min={0}
+            max={100}
+            step={5}
+            unit="%"
+            onChange={(v) => onUpdateEffects({ skinSmoothDetail: v / 100 })}
+          />
         </div>
       </div>
 
