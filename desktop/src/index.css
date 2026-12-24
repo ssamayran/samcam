@@ -3,14 +3,65 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
+  :root,
+  :root[data-theme="oled"] {
     color-scheme: dark;
+    --bg-app: #000000;
+    --bg-panel: #07080b;
+    --border-panel: rgba(255, 255, 255, 0.08);
+    --shadow-panel: none;
+    --backdrop-panel: none;
+  }
+
+  :root[data-theme="glassmorphism"] {
+    color-scheme: dark;
+    --bg-app: radial-gradient(circle at 20% 20%, #0f172a 0%, #05070c 70%);
+    --bg-panel: rgba(15, 23, 42, 0.58);
+    --border-panel: rgba(148, 163, 184, 0.22);
+    --shadow-panel: 0 8px 32px rgba(0, 0, 0, 0.45);
+    --backdrop-panel: blur(16px);
+  }
+
+  :root[data-theme="neumorphism"] {
+    color-scheme: dark;
+    --bg-app: #14171f;
+    --bg-panel: #181c26;
+    --border-panel: rgba(255, 255, 255, 0.03);
+    --shadow-panel: 6px 6px 14px #0b0d12, -4px -4px 10px #222736;
+    --backdrop-panel: none;
+  }
+
+  :root[data-theme="skeuomorphism"] {
+    color-scheme: dark;
+    --bg-app: linear-gradient(180deg, #1b1e24 0%, #0e1014 100%);
+    --bg-panel: linear-gradient(180deg, #21252d 0%, #15181e 100%);
+    --border-panel: rgba(255, 255, 255, 0.14);
+    --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px rgba(0, 0, 0, 0.6);
+    --backdrop-panel: none;
+  }
+
+  :root[data-theme="neobrutalism"] {
+    color-scheme: dark;
+    --bg-app: #0d0d0d;
+    --bg-panel: #141414;
+    --border-panel: #38bdf8;
+    --shadow-panel: 4px 4px 0px #38bdf8;
+    --backdrop-panel: none;
   }
 
   body {
-    background-color: #07080B;
+    background: var(--bg-app);
     color: #F1F5F9;
     font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  aside,
+  header,
+  footer {
+    background: var(--bg-panel) !important;
+    border-color: var(--border-panel) !important;
+    box-shadow: var(--shadow-panel);
+    backdrop-filter: var(--backdrop-panel);
   }
 
   ::-webkit-scrollbar {

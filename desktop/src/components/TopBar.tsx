@@ -1,17 +1,51 @@
-import React from "react";
-import { Usb, Wifi, WifiOff, Settings, Cpu, Activity, Battery, Smartphone } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Usb, Wifi, WifiOff, Settings, Cpu, Activity, Battery, Smartphone, Palette, PictureInPicture2, Moon } from "lucide-react";
 import { TelemetrySnapshot, NavTab } from "../types/samcam";
+
+export type StudioTheme = "oled" | "glassmorphism" | "neumorphism" | "skeuomorphism" | "neobrutalism";
 
 interface TopBarProps {
   telemetry: TelemetrySnapshot;
+  theme: StudioTheme;
+  phoneDimmed: boolean;
+  onCycleTheme: () => void;
   onOpenSettings: () => void;
   onSelectTab: (tab: NavTab) => void;
   onToggleMirror: () => void;
+  onTogglePip: () => void;
+  onTogglePhoneDim: () => void;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ telemetry, onOpenSettings, onSelectTab, onToggleMirror }) => {
+export const TopBar: React.FC<TopBarProps> = ({
+  telemetry,
+  theme,
+  phoneDimmed,
+  onCycleTheme,
+  onOpenSettings,
+  onSelectTab,
+  onToggleMirror,
+  onTogglePip,
+  onTogglePhoneDim,
+}) => {
   const isUsb = telemetry.connectionMode === "USB";
   const isWifi = telemetry.connectionMode === "Wi-Fi";
+  const [fpsHistory, setFpsHistory] = useState<number[]>([]);
+  const lastSampleRef = useRef<number>(0);
+
+  useEffect(() => {
+    const now = Date.now();
+    if (now - lastSampleRef.current < 400) return;
+    lastSampleRef.current = now;
+    setFpsHistory((prev) => [...prev.slice(-19), telemetry.fps || 0]);
+  }, [telemetry.fps]);
+
+  const sparkPoints = fpsHistory
+    .map((v, i) => {
+      const x = (i / Math.max(1, fpsHistory.length - 1)) * 42;
+      const y = 14 - Math.min(14, (v / 60) * 14);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
 
   return (
     <header className="h-12 px-4 flex items-center justify-between bg-[#0A0C11] border-b border-white/[0.07] shrink-0">
@@ -113,19 +147,57 @@ export const TopBar: React.FC<TopBarProps> = ({ telemetry, onOpenSettings, onSel
           )}
         </div>
 
-        {/* On-Demand Phone Screen Mirror Toggle */}
+        {/* Live Stream Health Mini-Graph */}
+        {fpsHistory.length > 1 && (
+          <div className="hidden xl:flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/[0.03] border border-white/[0.06]" title={`FPS: ${telemetry.fps.toFixed(1)} | Dropped: ${telemetry.droppedFrames}`}>
+            <svg width="42" height="16" className="overflow-visible">
+              <polyline fill="none" stroke="#38bdf8" strokeWidth="1.5" points={sparkPoints} />
+            </svg>
+          </div>
+        )}
+
+        {/* Pop-Out Phone Screen Mirror */}
         <button
           onClick={onToggleMirror}
           disabled={!telemetry.connected}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
-            telemetry.accessMode === "screen_mirror"
-              ? "bg-amber-500/15 border-amber-400/40 text-amber-300"
-              : "bg-white/[0.03] border-white/[0.07] text-slate-300 hover:text-white hover:bg-white/[0.06] disabled:opacity-40"
-          }`}
-          title="Switch between Direct Camera2 and Phone Screen Mirror (with mouse control)"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition bg-white/[0.03] border-white/[0.07] text-slate-300 hover:text-white hover:bg-white/[0.06] disabled:opacity-40"
+          title="Open Pop-Out Phone Screen Mirror (Ctrl+Shift+M) — 60FPS Camera stays uninterrupted"
         >
           <Smartphone className="w-3.5 h-3.5" />
-          {telemetry.accessMode === "screen_mirror" ? "MIRROR ON" : "Mirror Screen"}
+          <span className="hidden md:inline">Mirror Screen</span>
+        </button>
+
+        {/* Dim Phone Screen (Thermal Guard) */}
+        <button
+          onClick={onTogglePhoneDim}
+          disabled={!telemetry.connected}
+          className={`p-1.5 rounded-lg border transition disabled:opacity-40 ${
+            phoneDimmed
+              ? "bg-amber-500/15 border-amber-400/40 text-amber-300"
+              : "bg-white/[0.03] border-white/[0.07] text-slate-400 hover:text-white"
+          }`}
+          title="Dim Phone Screen to reduce heat during long streams"
+        >
+          <Moon className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Mini PiP Mode */}
+        <button
+          onClick={onTogglePip}
+          className="p-1.5 rounded-lg bg-white/[0.03] border border-white/[0.07] text-slate-400 hover:text-white transition"
+          title="Always-On-Top Mini PiP Mode"
+        >
+          <PictureInPicture2 className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Quick 5-Style Theme Switcher */}
+        <button
+          onClick={onCycleTheme}
+          className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.03] border border-white/[0.07] text-[11px] text-slate-300 hover:text-white transition capitalize"
+          title="Cycle Studio Theme (OLED / Glassmorphism / Neumorphism / Skeuomorphism / Neobrutalism)"
+        >
+          <Palette className="w-3.5 h-3.5 text-sky-400" />
+          <span className="hidden lg:inline">{theme}</span>
         </button>
 
         {/* Virtual Cam live indicator */}

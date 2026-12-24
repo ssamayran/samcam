@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Default SAMCAM Studio permissions",
-  "windows": ["main"],
+  "windows": ["main", "phone-mirror"],
   "permissions": [
     "core:default",
     "dialog:default",

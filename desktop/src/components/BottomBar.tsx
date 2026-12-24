@@ -19,6 +19,7 @@ interface BottomBarProps {
   onToggleRecord: () => void;
   onTogglePauseRecord: () => void;
   onScreenshot: () => void;
+  onToggleFreeze: () => void;
   onToggleMute: () => void;
   onChangePreviewQuality: (q: VideoEffectConfig["previewQuality"]) => void;
   onToggleVirtualCam: () => void;
@@ -42,6 +43,7 @@ export const BottomBar: React.FC<BottomBarProps> = ({
   onToggleRecord,
   onTogglePauseRecord,
   onScreenshot,
+  onToggleFreeze,
   onToggleMute,
   onChangePreviewQuality,
   onToggleVirtualCam,
@@ -92,10 +94,23 @@ export const BottomBar: React.FC<BottomBarProps> = ({
         <button
           onClick={onScreenshot}
           className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-medium text-slate-200 transition"
-          title="Capture Screenshot"
+          title="Capture Screenshot (F9)"
         >
           <Camera className="w-3.5 h-3.5 text-sky-400" />
           <span>Snapshot</span>
+        </button>
+
+        <button
+          onClick={onToggleFreeze}
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition ${
+            effects.privacyMode === "freeze"
+              ? "bg-amber-500/20 border-amber-400/50 text-amber-300"
+              : "bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-slate-200"
+          }`}
+          title="Freeze / Pause Virtual Cam Frame (F10)"
+        >
+          <Pause className="w-3.5 h-3.5" />
+          <span>{effects.privacyMode === "freeze" ? "Frozen" : "Freeze"}</span>
         </button>
       </div>
 

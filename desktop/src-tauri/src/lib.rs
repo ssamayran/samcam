@@ -489,6 +489,127 @@ fn open_folder(path: String) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+fn open_mirror_window(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("phone-mirror") {
+        let _ = w.show();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(
+        &app,
+        "phone-mirror",
+        tauri::WebviewUrl::App("index.html?window=mirror".into()),
+    )
+    .title("SAMCAM — Phone Mirror")
+    .inner_size(420.0, 860.0)
+    .min_inner_size(320.0, 600.0)
+    .resizable(true)
+    .build()
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn set_window_always_on_top(app: tauri::AppHandle, label: String, on_top: bool) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window(&label) {
+        w.set_always_on_top(on_top).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_pip_mode(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("main") {
+        w.set_always_on_top(enabled).map_err(|e| e.to_string())?;
+        if enabled {
+            let _ = w.set_size(tauri::LogicalSize::new(420.0, 290.0));
+        } else {
+            let _ = w.set_size(tauri::LogicalSize::new(1360.0, 860.0));
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn capture_phone_screen(state: State<'_, Arc<AppSharedState>>) -> Result<Vec<u8>, String> {
+    let adb = state.paths.adb_exe.clone().ok_or_else(|| "ADB not found".to_string())?;
+    tokio::task::spawn_blocking(move || {
+        let mut cmd = std::process::Command::new(&adb);
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+        }
+        cmd.args(["exec-out", "screencap", "-p"]);
+        let out = cmd.output().map_err(|e| e.to_string())?;
+        if !out.status.success() || out.stdout.is_empty() {
+            return Err("screencap failed".into());
+        }
+        Ok(out.stdout)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn send_phone_touch(
+    state: State<'_, Arc<AppSharedState>>,
+    x1: i32,
+    y1: i32,
+    x2: i32,
+    y2: i32,
+    duration_ms: i32,
+) -> Result<(), String> {
+    let adb = state.paths.adb_exe.clone().ok_or_else(|| "ADB not found".to_string())?;
+    tokio::task::spawn_blocking(move || {
+        let mut cmd = std::process::Command::new(&adb);
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+        }
+        let dist = (x2 - x1).abs() + (y2 - y1).abs();
+        if dist < 12 {
+            cmd.args(["shell", "input", "tap", &x1.to_string(), &y1.to_string()]);
+        } else {
+            cmd.args([
+                "shell",
+                "input",
+                "swipe",
+                &x1.to_string(),
+                &y1.to_string(),
+                &x2.to_string(),
+                &y2.to_string(),
+                &duration_ms.max(50).to_string(),
+            ]);
+        }
+        let _ = cmd.output();
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn set_phone_screen_dim(state: State<'_, Arc<AppSharedState>>, dim: bool) -> Result<(), String> {
+    let adb = state.paths.adb_exe.clone().ok_or_else(|| "ADB not found".to_string())?;
+    tokio::task::spawn_blocking(move || {
+        let mut cmd = std::process::Command::new(&adb);
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+        }
+        let val = if dim { "1" } else { "120" };
+        cmd.args(["shell", "settings", "put", "system", "screen_brightness", val]);
+        let _ = cmd.output();
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let paths = AppPaths::resolve();
@@ -632,7 +753,13 @@ pub fn run() {
             reset_settings,
             run_diagnostics,
             get_recent_logs,
-            open_folder
+            open_folder,
+            open_mirror_window,
+            set_window_always_on_top,
+            set_pip_mode,
+            capture_phone_screen,
+            send_phone_touch,
+            set_phone_screen_dim
         ])
         .run(tauri::generate_context!())
         .expect("error while running SAMCAM Studio");

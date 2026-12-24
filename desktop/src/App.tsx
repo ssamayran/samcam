@@ -12,7 +12,7 @@ import {
   TelemetrySnapshot,
   VideoEffectConfig,
 } from "./types/samcam";
-import { TopBar } from "./components/TopBar";
+import { TopBar, StudioTheme } from "./components/TopBar";
 import { Sidebar } from "./components/Sidebar";
 import { PreviewCanvas } from "./components/PreviewCanvas";
 import { CameraControlPanel } from "./components/CameraControlPanel";
@@ -87,6 +87,12 @@ const EMPTY_TELEMETRY: TelemetrySnapshot = {
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("studio");
+  const [theme, setTheme] = useState<StudioTheme>(() => {
+    const saved = localStorage.getItem("samcam.theme") as StudioTheme | null;
+    return saved || "oled";
+  });
+  const [pipMode, setPipMode] = useState(false);
+  const [phoneDimmed, setPhoneDimmed] = useState(false);
   const [leftSidebarWidth, setLeftSidebarWidth] = useState<number>(() => {
     const saved = Number(localStorage.getItem("samcam.leftSidebarWidth"));
     return Number.isFinite(saved) && saved >= 160 && saved <= 320 ? saved : 208;
@@ -178,15 +184,36 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("samcam.theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "b") {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "m") {
+        e.preventDefault();
+        invoke("open_mirror_window").catch((err) => notify("err", String(err)));
+      } else if (e.key === "F9") {
+        e.preventDefault();
+        invoke<string>("capture_screenshot")
+          .then((p) => { setLastSavedPath(p); notify("ok", `Snapshot saved: ${p}`); })
+          .catch((err) => notify("err", String(err)));
+      } else if (e.key === "F10") {
         e.preventDefault();
         setEffects((prev) => {
-          const nextMode: "off" | "brb" = prev.privacyMode === "off" ? "brb" : "off";
+          const nextMode: "off" | "freeze" = prev.privacyMode === "freeze" ? "off" : "freeze";
           const next = { ...prev, privacyMode: nextMode };
           invoke("set_effects", { effects: next }).catch(() => {});
-          notify("ok", nextMode === "brb" ? "Privacy BRB Slate ON" : "Privacy BRB Slate OFF");
+          notify("ok", nextMode === "freeze" ? "Frame Frozen (F10)" : "Frame Unfrozen (F10)");
           return next;
+        });
+      } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setControls((prev) => {
+          const nextTorch = !prev.torch;
+          invoke("send_camera_control", { cmd: { cmd: "set_torch", torch: nextTorch } }).catch(() => {});
+          notify("ok", nextTorch ? "Phone Torch ON" : "Phone Torch OFF");
+          return { ...prev, torch: nextTorch };
         });
       }
     };
@@ -376,15 +403,30 @@ export function App() {
 
   return (
     <div className="h-screen w-screen flex flex-col bg-[#07080B] text-slate-100 overflow-hidden">
-      <TopBar
-        telemetry={telemetry}
-        onOpenSettings={() => setActiveTab("settings")}
-        onSelectTab={setActiveTab}
-        onToggleMirror={() => {
-          const nextMode = telemetry.accessMode === "screen_mirror" ? "direct_camera" : "screen_mirror";
-          sendControl({ cmd: "set_access_mode", accessMode: nextMode });
-        }}
-      />
+      {!pipMode && (
+        <TopBar
+          telemetry={telemetry}
+          theme={theme}
+          phoneDimmed={phoneDimmed}
+          onCycleTheme={() => {
+            const order: StudioTheme[] = ["oled", "glassmorphism", "neumorphism", "skeuomorphism", "neobrutalism"];
+            setTheme((cur) => order[(order.indexOf(cur) + 1) % order.length]);
+          }}
+          onOpenSettings={() => setActiveTab("settings")}
+          onSelectTab={setActiveTab}
+          onToggleMirror={() => invoke("open_mirror_window").catch((e) => notify("err", String(e)))}
+          onTogglePip={() => {
+            const next = !pipMode;
+            setPipMode(next);
+            invoke("set_pip_mode", { enabled: next }).catch(() => {});
+          }}
+          onTogglePhoneDim={() => {
+            const next = !phoneDimmed;
+            setPhoneDimmed(next);
+            invoke("set_phone_screen_dim", { dim: next }).catch(() => {});
+          }}
+        />
+      )}
 
       {/* Global Error / Recovery Banner */}
       {(telemetry.lastError || toast) && (
@@ -698,6 +740,10 @@ export function App() {
         onToggleRecord={handleToggleRecord}
         onTogglePauseRecord={() => invoke("pause_recording", { paused: !telemetry.recPaused })}
         onScreenshot={handleScreenshot}
+        onToggleFreeze={() => {
+          const nextMode: "off" | "freeze" = effects.privacyMode === "freeze" ? "off" : "freeze";
+          handleUpdateEffects({ privacyMode: nextMode });
+        }}
         onToggleMute={() => {
           const next = !effects.micMuted;
           handleUpdateEffects({ micMuted: next });
