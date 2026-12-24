@@ -4,7 +4,10 @@ import App from "./App";
 import { PhoneMirrorWindow } from "./components/PhoneMirrorWindow";
 import "./index.css";
 
-const isMirrorWindow = new URLSearchParams(window.location.search).get("window") === "mirror";
+const isMirrorWindow =
+  (window as unknown as { __SAMCAM_WINDOW__?: string }).__SAMCAM_WINDOW__ === "mirror" ||
+  window.location.hash === "#mirror" ||
+  new URLSearchParams(window.location.search).get("window") === "mirror";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

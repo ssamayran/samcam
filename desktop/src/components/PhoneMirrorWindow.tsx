@@ -16,9 +16,9 @@ export const PhoneMirrorWindow: React.FC = () => {
     const poll = async () => {
       while (alive) {
         try {
-          const bytes = await invoke<number[]>("capture_phone_screen");
+          const buf = await invoke<ArrayBuffer>("capture_phone_screen");
           if (!alive) break;
-          const blob = new Blob([new Uint8Array(bytes)], { type: "image/png" });
+          const blob = new Blob([buf], { type: "image/png" });
           const nextUrl = URL.createObjectURL(blob);
           if (prevUrlRef.current) URL.revokeObjectURL(prevUrlRef.current);
           prevUrlRef.current = nextUrl;

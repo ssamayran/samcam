@@ -490,8 +490,9 @@ fn open_folder(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn open_mirror_window(app: tauri::AppHandle) -> Result<(), String> {
+async fn open_mirror_window(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("phone-mirror") {
+        let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
         return Ok(());
@@ -499,12 +500,13 @@ fn open_mirror_window(app: tauri::AppHandle) -> Result<(), String> {
     tauri::WebviewWindowBuilder::new(
         &app,
         "phone-mirror",
-        tauri::WebviewUrl::App("index.html?window=mirror".into()),
+        tauri::WebviewUrl::App("index.html".into()),
     )
     .title("SAMCAM — Phone Mirror")
     .inner_size(420.0, 860.0)
-    .min_inner_size(320.0, 600.0)
+    .min_inner_size(320.0, 540.0)
     .resizable(true)
+    .initialization_script("window.__SAMCAM_WINDOW__ = 'mirror';")
     .build()
     .map_err(|e| e.to_string())?;
     Ok(())
@@ -532,9 +534,9 @@ fn set_pip_mode(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn capture_phone_screen(state: State<'_, Arc<AppSharedState>>) -> Result<Vec<u8>, String> {
+async fn capture_phone_screen(state: State<'_, Arc<AppSharedState>>) -> Result<tauri::ipc::Response, String> {
     let adb = state.paths.adb_exe.clone().ok_or_else(|| "ADB not found".to_string())?;
-    tokio::task::spawn_blocking(move || {
+    let bytes = tokio::task::spawn_blocking(move || {
         let mut cmd = std::process::Command::new(&adb);
         #[cfg(target_os = "windows")]
         {
@@ -544,12 +546,13 @@ async fn capture_phone_screen(state: State<'_, Arc<AppSharedState>>) -> Result<V
         cmd.args(["exec-out", "screencap", "-p"]);
         let out = cmd.output().map_err(|e| e.to_string())?;
         if !out.status.success() || out.stdout.is_empty() {
-            return Err("screencap failed".into());
+            return Err("screencap failed".to_string());
         }
         Ok(out.stdout)
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 #[tauri::command]
@@ -718,11 +721,13 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                let state = window.state::<Arc<AppSharedState>>();
-                let minimize = state.settings.lock().map(|s| s.minimize_to_tray).unwrap_or(true);
-                if minimize {
-                    api.prevent_close();
-                    let _ = window.hide();
+                if window.label() == "main" {
+                    let state = window.state::<Arc<AppSharedState>>();
+                    let minimize = state.settings.lock().map(|s| s.minimize_to_tray).unwrap_or(true);
+                    if minimize {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
                 }
             }
         })
