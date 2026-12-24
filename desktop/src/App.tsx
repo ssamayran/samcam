@@ -86,7 +86,17 @@ const EMPTY_TELEMETRY: TelemetrySnapshot = {
 };
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>("studio");
+  const [activeTab, setActiveTab] = useState<NavTab>(() => {
+    const saved = localStorage.getItem("samcam.activeTab") as NavTab | null;
+    return saved || "studio";
+  });
+  const [isPortrait, setIsPortrait] = useState<boolean>(
+    () => window.innerHeight > window.innerWidth || window.innerWidth < 960
+  );
+  const [bottomDrawerHeight, setBottomDrawerHeight] = useState<number>(() => {
+    const saved = Number(localStorage.getItem("samcam.bottomDrawerHeight"));
+    return Number.isFinite(saved) && saved >= 200 && saved <= 700 ? saved : 340;
+  });
   const [theme, setTheme] = useState<StudioTheme>(() => {
     const saved = localStorage.getItem("samcam.theme") as StudioTheme | null;
     return saved || "oled";
@@ -182,6 +192,26 @@ export function App() {
     setToast({ kind, text, hint });
     setTimeout(() => setToast((cur) => (cur?.text === text ? null : cur)), 5000);
   }, []);
+
+  useEffect(() => {
+    const onResize = () => {
+      setIsPortrait(window.innerHeight > window.innerWidth || window.innerWidth < 960);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("samcam.activeTab", activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
+    localStorage.setItem("samcam.controls", JSON.stringify(controls));
+  }, [controls]);
+
+  useEffect(() => {
+    localStorage.setItem("samcam.effects", JSON.stringify(effects));
+  }, [effects]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -459,39 +489,42 @@ export function App() {
         </div>
       )}
 
-      <div className="flex-1 flex min-h-0">
+      <div className={`flex-1 flex min-h-0 ${isPortrait ? "flex-col" : "flex-row"}`}>
         <Sidebar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           recActive={telemetry.recActive}
           connected={telemetry.connected}
           width={leftSidebarWidth}
+          horizontal={isPortrait}
         />
 
-        {/* Left Sidebar Resize Handle */}
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          onMouseDown={(e) => {
-            e.preventDefault();
-            const startX = e.clientX;
-            const startW = leftSidebarWidth;
-            const onMove = (ev: MouseEvent) => {
-              const next = Math.max(160, Math.min(320, startW + (ev.clientX - startX)));
-              setLeftSidebarWidth(next);
-              localStorage.setItem("samcam.leftSidebarWidth", String(next));
-            };
-            const onUp = () => {
-              window.removeEventListener("mousemove", onMove);
-              window.removeEventListener("mouseup", onUp);
-            };
-            window.addEventListener("mousemove", onMove);
-            window.addEventListener("mouseup", onUp);
-          }}
-          className="w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-sky-500/40 active:bg-sky-400/60 transition-colors"
-        />
+        {/* Left Sidebar Resize Handle (landscape only) */}
+        {!isPortrait && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              const startX = e.clientX;
+              const startW = leftSidebarWidth;
+              const onMove = (ev: MouseEvent) => {
+                const next = Math.max(160, Math.min(320, startW + (ev.clientX - startX)));
+                setLeftSidebarWidth(next);
+                localStorage.setItem("samcam.leftSidebarWidth", String(next));
+              };
+              const onUp = () => {
+                window.removeEventListener("mousemove", onMove);
+                window.removeEventListener("mouseup", onUp);
+              };
+              window.addEventListener("mousemove", onMove);
+              window.addEventListener("mouseup", onUp);
+            }}
+            className="w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-sky-500/40 active:bg-sky-400/60 transition-colors"
+          />
+        )}
 
-        <main className="flex-1 flex min-w-0 min-h-0">
+        <main className={`flex-1 flex min-w-0 min-h-0 ${isPortrait ? "flex-col" : "flex-row"}`}>
           {/* Persistent Live Camera Preview — always visible across all tabs */}
           <PreviewCanvas
             telemetry={telemetry}
@@ -514,33 +547,55 @@ export function App() {
             }}
           />
 
-          {/* Right Sidebar Resize Handle */}
+          {/* Right / Bottom Drawer Resize Handle */}
           <div
             role="separator"
-            aria-orientation="vertical"
+            aria-orientation={isPortrait ? "horizontal" : "vertical"}
             onMouseDown={(e) => {
               e.preventDefault();
-              const startX = e.clientX;
-              const startW = rightSidebarWidth;
-              const onMove = (ev: MouseEvent) => {
-                const next = Math.max(320, Math.min(640, startW - (ev.clientX - startX)));
-                setRightSidebarWidth(next);
-                localStorage.setItem("samcam.rightSidebarWidth", String(next));
-              };
-              const onUp = () => {
-                window.removeEventListener("mousemove", onMove);
-                window.removeEventListener("mouseup", onUp);
-              };
-              window.addEventListener("mousemove", onMove);
-              window.addEventListener("mouseup", onUp);
+              if (isPortrait) {
+                const startY = e.clientY;
+                const startH = bottomDrawerHeight;
+                const onMove = (ev: MouseEvent) => {
+                  const next = Math.max(200, Math.min(700, startH - (ev.clientY - startY)));
+                  setBottomDrawerHeight(next);
+                  localStorage.setItem("samcam.bottomDrawerHeight", String(next));
+                };
+                const onUp = () => {
+                  window.removeEventListener("mousemove", onMove);
+                  window.removeEventListener("mouseup", onUp);
+                };
+                window.addEventListener("mousemove", onMove);
+                window.addEventListener("mouseup", onUp);
+              } else {
+                const startX = e.clientX;
+                const startW = rightSidebarWidth;
+                const onMove = (ev: MouseEvent) => {
+                  const next = Math.max(320, Math.min(640, startW - (ev.clientX - startX)));
+                  setRightSidebarWidth(next);
+                  localStorage.setItem("samcam.rightSidebarWidth", String(next));
+                };
+                const onUp = () => {
+                  window.removeEventListener("mousemove", onMove);
+                  window.removeEventListener("mouseup", onUp);
+                };
+                window.addEventListener("mousemove", onMove);
+                window.addEventListener("mouseup", onUp);
+              }
             }}
-            className="w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-sky-500/40 active:bg-sky-400/60 transition-colors"
+            className={
+              isPortrait
+                ? "h-1.5 w-full shrink-0 cursor-row-resize bg-transparent hover:bg-sky-500/40 active:bg-sky-400/60 transition-colors"
+                : "w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-sky-500/40 active:bg-sky-400/60 transition-colors"
+            }
           />
 
-          {/* Persistent Right-Hand Side Drawer */}
+          {/* Persistent Right / Bottom Side Drawer */}
           <div
-            style={{ width: rightSidebarWidth }}
-            className="shrink-0 border-l border-white/[0.07] bg-[#0B0D13] flex flex-col min-h-0 overflow-y-auto"
+            style={isPortrait ? { height: bottomDrawerHeight } : { width: rightSidebarWidth }}
+            className={`shrink-0 bg-[#0B0D13] flex flex-col min-h-0 overflow-y-auto ${
+              isPortrait ? "w-full border-t border-white/[0.07]" : "border-l border-white/[0.07]"
+            }`}
           >
             <AnimatePresence mode="wait">
               {activeTab === "studio" && (

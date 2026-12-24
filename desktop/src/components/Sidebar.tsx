@@ -17,6 +17,7 @@ interface SidebarProps {
   recActive: boolean;
   connected: boolean;
   width?: number;
+  horizontal?: boolean;
 }
 
 const ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -36,7 +37,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
   recActive,
   connected,
   width = 208,
+  horizontal = false,
 }) => {
+  if (horizontal) {
+    return (
+      <aside className="w-full shrink-0 bg-[#0A0C11] border-b border-white/[0.07] px-2 py-1.5 overflow-x-auto">
+        <nav className="flex items-center gap-1 min-w-max">
+          {ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => onSelectTab(item.id)}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap transition-all ${
+                  active
+                    ? "bg-sky-500/15 text-white border border-sky-400/35"
+                    : "text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] border border-transparent"
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${active ? "text-sky-400" : "text-slate-500"}`} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+    );
+  }
+
   return (
     <aside
       style={{ width }}

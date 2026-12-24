@@ -20,6 +20,7 @@ import {
   TelemetrySnapshot,
   VideoEffectConfig,
 } from "../types/samcam";
+import { NumericSlider } from "./NumericSlider";
 
 interface CameraControlPanelProps {
   telemetry: TelemetrySnapshot;
@@ -67,7 +68,7 @@ export const CameraControlPanel: React.FC<CameraControlPanelProps> = ({
   const zoomMax = Math.min(10.0, activeCap?.maxZoom ?? 4.0);
 
   return (
-    <aside className="w-80 shrink-0 bg-[#0A0C11] border-l border-white/[0.07] flex flex-col overflow-hidden">
+    <aside className="w-full h-full bg-[#0A0C11] flex flex-col overflow-hidden">
       {/* Segmented Inspector Tabs */}
       <div className="p-2.5 border-b border-white/[0.07] grid grid-cols-3 gap-1 bg-[#0D1017]">
         {[
@@ -242,18 +243,15 @@ export const CameraControlPanel: React.FC<CameraControlPanelProps> = ({
                 </div>
 
                 <div>
-                  <div className="flex justify-between text-[10px] text-slate-400 mb-1">
-                    <span>Bitrate</span>
-                    <span className="font-mono text-slate-200">{(controls.bitrateKbps / 1000).toFixed(1)}M</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={1500}
-                    max={25000}
-                    step={500}
-                    value={controls.bitrateKbps}
-                    onChange={(e) => onUpdateStreamFormat({ bitrateKbps: Number(e.target.value) })}
-                    className="w-full studio-slider"
+                  <NumericSlider
+                    label="Bitrate"
+                    value={Number((controls.bitrateKbps / 1000).toFixed(1))}
+                    min={1.5}
+                    max={25}
+                    step={0.5}
+                    decimals={1}
+                    unit="Mbps"
+                    onChange={(mbps) => onUpdateStreamFormat({ bitrateKbps: Math.round(mbps * 1000) })}
                   />
                 </div>
               </div>
@@ -261,11 +259,29 @@ export const CameraControlPanel: React.FC<CameraControlPanelProps> = ({
 
             {/* Zoom Controls */}
             <section className="space-y-2.5 pt-3 border-t border-white/[0.06]">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   Optical / Digital Zoom
                 </span>
-                <span className="text-xs font-mono text-sky-300">{controls.zoom.toFixed(2)}×</span>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={zoomMin}
+                    max={zoomMax}
+                    step={0.05}
+                    disabled={!telemetry.connected}
+                    value={Number(controls.zoom.toFixed(2))}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value);
+                      if (Number.isFinite(v)) {
+                        const z = Math.max(zoomMin, Math.min(zoomMax, Number(v.toFixed(2))));
+                        onUpdateControls({ zoom: z }, { cmd: "set_zoom", zoom: z });
+                      }
+                    }}
+                    className="w-16 px-1.5 py-0.5 rounded bg-black/50 border border-white/15 text-right font-mono text-xs text-sky-300 focus:outline-none focus:border-sky-400 disabled:opacity-40"
+                  />
+                  <span className="text-xs font-mono text-slate-400">×</span>
+                </div>
               </div>
 
               <div className="flex items-center gap-2">
