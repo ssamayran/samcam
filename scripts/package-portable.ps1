@@ -111,6 +111,7 @@ $defCfgJson = @'
 }
 '@
 [System.IO.File]::WriteAllText("$Pkg\config\samcam.default.json", $defCfgJson, (New-Object System.Text.UTF8Encoding($false)))
+Copy-Item "$Root\scripts\Install-SAMCAM.bat" "$Pkg\Install-SAMCAM.bat" -Force
 
 # 7. Create Portable ZIP cleanly (excluding any locked .old.* driver rename artifacts)
 $ZipOut = Join-Path $Dist "SAMCAM-Portable.zip"
