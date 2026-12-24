@@ -2,11 +2,37 @@ export type NavTab =
   | "dashboard"
   | "studio"
   | "profx"
+  | "overlays"
   | "devices"
   | "effects"
   | "recording"
   | "virtualcam"
   | "settings";
+
+export interface StreamOverlayConfig {
+  showGrid: boolean;
+  showVertical9x16: boolean;
+  showCrosshair: boolean;
+  showSafeGuides: boolean;
+  showFaceBox: boolean;
+  showCornerStatus: boolean;
+  guideOpacity: number;
+}
+
+export interface FramingPreset {
+  id: string;
+  name: string;
+  zoom: number;
+  aeMode: "auto" | "manual";
+  evIndex: number;
+  iso: number;
+  wbMode: string;
+  wbKelvin: number;
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  temperature: number;
+}
 
 export interface CameraCapability {
   id: string;

@@ -10,16 +10,19 @@ import {
   Wifi,
   AlertTriangle,
   ScanFace,
+  Crosshair,
 } from "lucide-react";
-import { DiscoveredDevice, TelemetrySnapshot, VideoEffectConfig } from "../types/samcam";
+import { DiscoveredDevice, StreamOverlayConfig, TelemetrySnapshot, VideoEffectConfig } from "../types/samcam";
 import { usePreviewSocket } from "../hooks/usePreviewSocket";
 
 interface PreviewCanvasProps {
   telemetry: TelemetrySnapshot;
   effects: VideoEffectConfig;
+  overlays: StreamOverlayConfig;
   audioEnabled: boolean;
   devices: DiscoveredDevice[];
   focusPeaking: boolean;
+  onUpdateOverlays: (patch: Partial<StreamOverlayConfig>) => void;
   onToggleFocusPeaking: () => void;
   onTapToFocus: (nx: number, ny: number) => void;
   onMirrorTouch?: (nx: number, ny: number, act: "down" | "move" | "up") => void;
@@ -32,9 +35,11 @@ type AspectMode = "fit" | "16:9" | "4:3" | "9:16" | "1:1";
 export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
   telemetry,
   effects,
+  overlays,
   audioEnabled,
   devices,
   focusPeaking,
+  onUpdateOverlays,
   onToggleFocusPeaking,
   onTapToFocus,
   onMirrorTouch,
@@ -44,9 +49,6 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [aspect, setAspect] = useState<AspectMode>("fit");
-  const [showGrid, setShowGrid] = useState(false);
-  const [showSafeGuides, setShowSafeGuides] = useState(false);
-  const [showFaceBox, setShowFaceBox] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [focusReticle, setFocusReticle] = useState<{ x: number; y: number } | null>(null);
 
@@ -116,29 +118,54 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
 
         <div className="flex items-center gap-1.5">
           <button
-            onClick={() => setShowGrid((v) => !v)}
+            onClick={() => onUpdateOverlays({ showGrid: !overlays.showGrid })}
             className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${
-              showGrid
+              overlays.showGrid
                 ? "bg-sky-500/20 text-sky-300 border-sky-400/40"
                 : "text-slate-400 hover:text-slate-200 bg-white/[0.03] border-white/[0.06]"
             }`}
             title="Rule of Thirds Grid"
           >
             <Grid3X3 className="w-3.5 h-3.5" />
-            <span>Grid</span>
+            <span className="hidden sm:inline">Grid</span>
           </button>
 
           <button
-            onClick={() => setShowSafeGuides((v) => !v)}
+            onClick={() => onUpdateOverlays({ showVertical9x16: !overlays.showVertical9x16 })}
             className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${
-              showSafeGuides
+              overlays.showVertical9x16
+                ? "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/40"
+                : "text-slate-400 hover:text-slate-200 bg-white/[0.03] border-white/[0.06]"
+            }`}
+            title="9:16 Reels / Shorts Crop Guide"
+          >
+            <Smartphone className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">9:16</span>
+          </button>
+
+          <button
+            onClick={() => onUpdateOverlays({ showCrosshair: !overlays.showCrosshair })}
+            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium border transition ${
+              overlays.showCrosshair
+                ? "bg-sky-500/20 text-sky-300 border-sky-400/40"
+                : "text-slate-400 hover:text-slate-200 bg-white/[0.03] border-white/[0.06]"
+            }`}
+            title="Center Crosshair"
+          >
+            <Crosshair className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            onClick={() => onUpdateOverlays({ showSafeGuides: !overlays.showSafeGuides })}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${
+              overlays.showSafeGuides
                 ? "bg-sky-500/20 text-sky-300 border-sky-400/40"
                 : "text-slate-400 hover:text-slate-200 bg-white/[0.03] border-white/[0.06]"
             }`}
             title="Action & Title Safe Guides"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Safe Area</span>
+            <span className="hidden sm:inline">Safe Area</span>
           </button>
 
           <button
@@ -151,13 +178,13 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
             title="Focus Peaking Overlay"
           >
             <Focus className="w-3.5 h-3.5" />
-            <span>Peaking</span>
+            <span className="hidden sm:inline">Peaking</span>
           </button>
 
           <button
-            onClick={() => setShowFaceBox((v) => !v)}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${
-              showFaceBox
+            onClick={() => onUpdateOverlays({ showFaceBox: !overlays.showFaceBox })}
+            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium border transition ${
+              overlays.showFaceBox
                 ? "bg-sky-500/20 text-sky-300 border-sky-400/40"
                 : "text-slate-400 hover:text-slate-200 bg-white/[0.03] border-white/[0.06]"
             }`}
@@ -226,25 +253,45 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
           />
 
           {/* Rule of Thirds Grid Overlay */}
-          {showGrid && (
-            <div className="absolute inset-0 pointer-events-none">
-              <div className="absolute left-1/3 top-0 bottom-0 w-px bg-white/25" />
-              <div className="absolute left-2/3 top-0 bottom-0 w-px bg-white/25" />
-              <div className="absolute top-1/3 left-0 right-0 h-px bg-white/25" />
-              <div className="absolute top-2/3 left-0 right-0 h-px bg-white/25" />
+          {overlays.showGrid && (
+            <div className="absolute inset-0 pointer-events-none" style={{ opacity: overlays.guideOpacity }}>
+              <div className="absolute left-1/3 top-0 bottom-0 w-px bg-white/60" />
+              <div className="absolute left-2/3 top-0 bottom-0 w-px bg-white/60" />
+              <div className="absolute top-1/3 left-0 right-0 h-px bg-white/60" />
+              <div className="absolute top-2/3 left-0 right-0 h-px bg-white/60" />
+            </div>
+          )}
+
+          {/* 9:16 Vertical Reels/Shorts Crop Guide */}
+          {overlays.showVertical9x16 && (
+            <div className="absolute inset-0 pointer-events-none flex items-center justify-center" style={{ opacity: overlays.guideOpacity }}>
+              <div className="h-full aspect-[9/16] border-2 border-dashed border-fuchsia-400/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)] relative">
+                <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-fuchsia-500/80 text-[9px] font-mono text-white">
+                  9:16 SHORTS
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Center Crosshair */}
+          {overlays.showCrosshair && (
+            <div className="absolute inset-0 pointer-events-none flex items-center justify-center" style={{ opacity: overlays.guideOpacity }}>
+              <div className="w-6 h-px bg-sky-400" />
+              <div className="h-6 w-px bg-sky-400 absolute" />
+              <div className="w-2 h-2 rounded-full border border-sky-400 absolute" />
             </div>
           )}
 
           {/* Broadcast Safe-Area Guides */}
-          {showSafeGuides && (
-            <div className="absolute inset-0 pointer-events-none">
-              <div className="absolute inset-[5%] border border-dashed border-amber-400/50 rounded-sm" />
-              <div className="absolute inset-[10%] border border-dashed border-sky-400/50 rounded-sm" />
+          {overlays.showSafeGuides && (
+            <div className="absolute inset-0 pointer-events-none" style={{ opacity: overlays.guideOpacity }}>
+              <div className="absolute inset-[5%] border border-dashed border-amber-400/70 rounded-sm" />
+              <div className="absolute inset-[10%] border border-dashed border-sky-400/70 rounded-sm" />
             </div>
           )}
 
           {/* AI Face Detection Overlay */}
-          {showFaceBox && telemetry.faceDetected && (
+          {overlays.showFaceBox && telemetry.faceDetected && (
             <div
               className="absolute pointer-events-none border border-sky-400/80 rounded-md shadow-[0_0_12px_rgba(56,189,248,0.4)] transition-all duration-75"
               style={{
@@ -269,7 +316,8 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
           )}
 
           {/* Top-Left Compact Floating Status Badge */}
-          <div className="absolute top-3 left-3 flex items-center gap-2 px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-md border border-white/10 text-[10px] font-mono text-slate-200 pointer-events-none">
+          {overlays.showCornerStatus && (
+            <div className="absolute top-3 left-3 flex items-center gap-2 px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-md border border-white/10 text-[10px] font-mono text-slate-200 pointer-events-none">
             <span>{telemetry.inWidth > 0 ? `${telemetry.inWidth}×${telemetry.inHeight}` : "—"} · {telemetry.fps ? `${telemetry.fps.toFixed(0)} FPS` : "—"}</span>
             <span className="text-white/25">|</span>
             <span className={effects.autoFrameEnabled ? "text-emerald-400" : "text-slate-400"}>
@@ -280,6 +328,7 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
               {audioEnabled ? "MIC ON" : "MIC OFF"}
             </span>
           </div>
+          )}
 
           {/* Top-Right Toggleable Live Performance Overlay */}
           {effects.perfOverlay && (

@@ -565,97 +565,76 @@ export const CameraControlPanel: React.FC<CameraControlPanelProps> = ({
               </div>
 
               {controls.aeMode === "auto" && activeCap?.supportsExposureComp && (
-                <div>
-                  <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-                    <span>EV Compensation</span>
-                    <span className="font-mono text-sky-300">
-                      {(controls.evIndex * (activeCap.evStep || 0.1)).toFixed(1)} EV
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={activeCap.evMin}
-                    max={activeCap.evMax}
-                    step={1}
-                    value={controls.evIndex}
-                    onChange={(e) => {
-                      const ev = Number(e.target.value);
-                      onUpdateControls(
-                        { evIndex: ev },
-                        {
-                          cmd: "set_exposure",
-                          aeMode: "auto",
-                          aeLock: controls.aeLock,
-                          evIndex: ev,
-                          iso: controls.iso,
-                          shutterNs: controls.shutterNs,
-                        }
-                      );
-                    }}
-                    className="w-full studio-slider"
-                  />
-                </div>
+                <NumericSlider
+                  label="EV Compensation"
+                  value={controls.evIndex}
+                  min={activeCap.evMin}
+                  max={activeCap.evMax}
+                  step={1}
+                  unit="idx"
+                  onChange={(ev) =>
+                    onUpdateControls(
+                      { evIndex: Math.round(ev) },
+                      {
+                        cmd: "set_exposure",
+                        aeMode: "auto",
+                        aeLock: controls.aeLock,
+                        evIndex: Math.round(ev),
+                        iso: controls.iso,
+                        shutterNs: controls.shutterNs,
+                      }
+                    )
+                  }
+                />
               )}
 
               {controls.aeMode === "manual" && activeCap?.supportsManualExposure && (
                 <div className="space-y-3">
-                  <div>
-                    <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-                      <span>ISO Sensitivity</span>
-                      <span className="font-mono text-sky-300">{controls.iso}</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={activeCap.isoMin}
-                      max={Math.min(6400, activeCap.isoMax)}
-                      step={25}
-                      value={controls.iso}
-                      onChange={(e) => {
-                        const iso = Number(e.target.value);
-                        onUpdateControls(
-                          { iso },
-                          {
-                            cmd: "set_exposure",
-                            aeMode: "manual",
-                            aeLock: controls.aeLock,
-                            evIndex: controls.evIndex,
-                            iso,
-                            shutterNs: controls.shutterNs,
-                          }
-                        );
-                      }}
-                      className="w-full studio-slider"
-                    />
-                  </div>
+                  <NumericSlider
+                    label="ISO Sensitivity"
+                    value={controls.iso}
+                    min={activeCap.isoMin}
+                    max={Math.min(6400, activeCap.isoMax)}
+                    step={25}
+                    onChange={(v) => {
+                      const iso = Math.round(v);
+                      onUpdateControls(
+                        { iso },
+                        {
+                          cmd: "set_exposure",
+                          aeMode: "manual",
+                          aeLock: controls.aeLock,
+                          evIndex: controls.evIndex,
+                          iso,
+                          shutterNs: controls.shutterNs,
+                        }
+                      );
+                    }}
+                  />
 
-                  <div>
-                    <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-                      <span>Shutter Speed</span>
-                      <span className="font-mono text-sky-300">{formatShutterNs(controls.shutterNs)}</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={Math.max(125_000, activeCap.shutterMinNs)}
-                      max={Math.min(100_000_000, activeCap.shutterMaxNs)}
-                      step={250_000}
-                      value={controls.shutterNs}
-                      onChange={(e) => {
-                        const shutterNs = Number(e.target.value);
-                        onUpdateControls(
-                          { shutterNs },
-                          {
-                            cmd: "set_exposure",
-                            aeMode: "manual",
-                            aeLock: controls.aeLock,
-                            evIndex: controls.evIndex,
-                            iso: controls.iso,
-                            shutterNs,
-                          }
-                        );
-                      }}
-                      className="w-full studio-slider"
-                    />
-                  </div>
+                  <NumericSlider
+                    label={`Shutter (${formatShutterNs(controls.shutterNs)})`}
+                    value={Number((controls.shutterNs / 1_000_000).toFixed(2))}
+                    min={Number((Math.max(125_000, activeCap.shutterMinNs) / 1_000_000).toFixed(2))}
+                    max={Number((Math.min(100_000_000, activeCap.shutterMaxNs) / 1_000_000).toFixed(2))}
+                    step={0.25}
+                    decimals={2}
+                    unit="ms"
+                    onChange={(ms) => {
+                      const shutterNs = Math.round(ms * 1_000_000);
+                      onUpdateControls(
+                        { shutterNs },
+                        {
+                          cmd: "set_exposure",
+                          aeMode: "manual",
+                          aeLock: controls.aeLock,
+                          evIndex: controls.evIndex,
+                          iso: controls.iso,
+                          shutterNs,
+                        }
+                      );
+                    }}
+                  />
                 </div>
               )}
             </section>
@@ -695,27 +674,21 @@ export const CameraControlPanel: React.FC<CameraControlPanelProps> = ({
               </div>
 
               {controls.afMode === "manual" && activeCap?.supportsManualFocus && (
-                <div>
-                  <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-                    <span>Focus Distance (Diopters)</span>
-                    <span className="font-mono text-sky-300">{controls.focusDistance.toFixed(2)}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={activeCap.minFocusDistance}
-                    step={0.05}
-                    value={controls.focusDistance}
-                    onChange={(e) => {
-                      const fd = Number(e.target.value);
-                      onUpdateControls(
-                        { focusDistance: fd },
-                        { cmd: "set_focus", afMode: "manual", focusDistance: fd }
-                      );
-                    }}
-                    className="w-full studio-slider"
-                  />
-                </div>
+                <NumericSlider
+                  label="Focus Distance"
+                  value={controls.focusDistance}
+                  min={0}
+                  max={activeCap.minFocusDistance}
+                  step={0.05}
+                  decimals={2}
+                  unit="D"
+                  onChange={(fd) =>
+                    onUpdateControls(
+                      { focusDistance: fd },
+                      { cmd: "set_focus", afMode: "manual", focusDistance: fd }
+                    )
+                  }
+                />
               )}
 
               <button
@@ -770,27 +743,21 @@ export const CameraControlPanel: React.FC<CameraControlPanelProps> = ({
 
               {controls.wbMode === "manual" && activeCap?.supportsManualWb && (
                 <div className="space-y-2.5">
-                  <div>
-                    <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-                      <span>Hardware Kelvin</span>
-                      <span className="font-mono text-sky-300">{controls.wbKelvin}K</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={2400}
-                      max={8500}
-                      step={100}
-                      value={controls.wbKelvin}
-                      onChange={(e) => {
-                        const kelvin = Number(e.target.value);
-                        onUpdateControls(
-                          { wbKelvin: kelvin },
-                          { cmd: "set_white_balance", wbMode: "manual", kelvin, tint: controls.wbTint }
-                        );
-                      }}
-                      className="w-full studio-slider"
-                    />
-                  </div>
+                  <NumericSlider
+                    label="Hardware Kelvin"
+                    value={controls.wbKelvin}
+                    min={2400}
+                    max={8500}
+                    step={100}
+                    unit="K"
+                    onChange={(v) => {
+                      const kelvin = Math.round(v);
+                      onUpdateControls(
+                        { wbKelvin: kelvin },
+                        { cmd: "set_white_balance", wbMode: "manual", kelvin, tint: controls.wbTint }
+                      );
+                    }}
+                  />
                 </div>
               )}
             </section>
@@ -826,21 +793,16 @@ export const CameraControlPanel: React.FC<CameraControlPanelProps> = ({
                 { key: "temperature" as const, label: "Temperature", min: -1.0, max: 1.0, step: 0.04 },
                 { key: "tint" as const, label: "Tint", min: -1.0, max: 1.0, step: 0.04 },
               ].map((s) => (
-                <div key={s.key}>
-                  <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-                    <span>{s.label}</span>
-                    <span className="font-mono text-slate-400">{effects[s.key].toFixed(2)}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={s.min}
-                    max={s.max}
-                    step={s.step}
-                    value={effects[s.key]}
-                    onChange={(e) => onUpdateEffects({ [s.key]: Number(e.target.value) })}
-                    className="w-full studio-slider"
-                  />
-                </div>
+                <NumericSlider
+                  key={s.key}
+                  label={s.label}
+                  value={effects[s.key]}
+                  min={s.min}
+                  max={s.max}
+                  step={s.step}
+                  decimals={2}
+                  onChange={(v) => onUpdateEffects({ [s.key]: v })}
+                />
               ))}
             </section>
           </>

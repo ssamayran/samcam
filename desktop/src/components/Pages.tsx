@@ -29,6 +29,7 @@ import {
   TelemetrySnapshot,
   VideoEffectConfig,
 } from "../types/samcam";
+import { NumericSlider } from "./NumericSlider";
 
 function formatBytes(b: number): string {
   if (b < 1024) return `${b} B`;
@@ -573,36 +574,28 @@ export const EffectsPage: React.FC<{
 
         {effects.bgMode === "blur" && (
           <div className="pt-2">
-            <div className="flex justify-between text-xs text-slate-300 mb-1">
-              <span>Blur Intensity</span>
-              <span className="font-mono text-sky-300">{Math.round(effects.blurIntensity * 100)}%</span>
-            </div>
-            <input
-              type="range"
-              min={0.1}
-              max={1.0}
-              step={0.05}
-              value={effects.blurIntensity}
-              onChange={(e) => onUpdateEffects({ blurIntensity: Number(e.target.value) })}
-              className="w-full studio-slider"
+            <NumericSlider
+              label="Blur Intensity"
+              value={Math.round(effects.blurIntensity * 100)}
+              min={10}
+              max={100}
+              step={5}
+              unit="%"
+              onChange={(v) => onUpdateEffects({ blurIntensity: v / 100 })}
             />
           </div>
         )}
 
         {effects.bgMode === "dim" && (
           <div className="pt-2">
-            <div className="flex justify-between text-xs text-slate-300 mb-1">
-              <span>Dim Strength</span>
-              <span className="font-mono text-sky-300">{Math.round(effects.dimAmount * 100)}%</span>
-            </div>
-            <input
-              type="range"
-              min={0.1}
-              max={1.0}
-              step={0.05}
-              value={effects.dimAmount}
-              onChange={(e) => onUpdateEffects({ dimAmount: Number(e.target.value) })}
-              className="w-full studio-slider"
+            <NumericSlider
+              label="Dim Strength"
+              value={Math.round(effects.dimAmount * 100)}
+              min={10}
+              max={100}
+              step={5}
+              unit="%"
+              onChange={(v) => onUpdateEffects({ dimAmount: v / 100 })}
             />
           </div>
         )}
@@ -634,21 +627,15 @@ export const EffectsPage: React.FC<{
           </div>
         )}
 
-        <div>
-          <div className="flex justify-between text-xs text-slate-300 mb-1">
-            <span>Hair & Edge Feather Refinement</span>
-            <span className="font-mono text-sky-300">{Math.round(effects.edgeSoftness * 100)}%</span>
-          </div>
-          <input
-            type="range"
-            min={0.0}
-            max={1.0}
-            step={0.05}
-            value={effects.edgeSoftness}
-            onChange={(e) => onUpdateEffects({ edgeSoftness: Number(e.target.value) })}
-            className="w-full studio-slider"
-          />
-        </div>
+        <NumericSlider
+          label="Hair & Edge Feather Refinement"
+          value={Math.round(effects.edgeSoftness * 100)}
+          min={0}
+          max={100}
+          step={5}
+          unit="%"
+          onChange={(v) => onUpdateEffects({ edgeSoftness: v / 100 })}
+        />
       </div>
 
       {/* Processing Engine & Performance */}
@@ -693,37 +680,26 @@ export const EffectsPage: React.FC<{
             />
           </div>
 
-          <div>
-            <div className="flex justify-between text-xs text-slate-300 mb-1">
-              <span>Subject Zoom Target</span>
-              <span className="font-mono text-sky-300">{effects.autoFrameZoom.toFixed(2)}×</span>
-            </div>
-            <input
-              type="range"
-              min={1.0}
-              max={2.0}
-              step={0.05}
-              value={effects.autoFrameZoom}
-              onChange={(e) => onUpdateEffects({ autoFrameZoom: Number(e.target.value) })}
-              className="w-full studio-slider"
-            />
-          </div>
+          <NumericSlider
+            label="Subject Zoom Target"
+            value={effects.autoFrameZoom}
+            min={1.0}
+            max={2.0}
+            step={0.05}
+            decimals={2}
+            unit="×"
+            onChange={(v) => onUpdateEffects({ autoFrameZoom: v })}
+          />
 
-          <div>
-            <div className="flex justify-between text-xs text-slate-300 mb-1">
-              <span>Headroom Offset</span>
-              <span className="font-mono text-sky-300">{effects.autoFrameHeadroom.toFixed(2)}</span>
-            </div>
-            <input
-              type="range"
-              min={-0.3}
-              max={0.3}
-              step={0.02}
-              value={effects.autoFrameHeadroom}
-              onChange={(e) => onUpdateEffects({ autoFrameHeadroom: Number(e.target.value) })}
-              className="w-full studio-slider"
-            />
-          </div>
+          <NumericSlider
+            label="Headroom Offset"
+            value={effects.autoFrameHeadroom}
+            min={-0.3}
+            max={0.3}
+            step={0.02}
+            decimals={2}
+            onChange={(v) => onUpdateEffects({ autoFrameHeadroom: v })}
+          />
 
           <div className="pt-2 border-t border-white/[0.06]">
             <label className="text-xs font-semibold text-slate-300 block mb-2">Performance Mode</label>
@@ -830,22 +806,16 @@ export const RecordingPage: React.FC<{
             </div>
           </div>
 
-          <div>
-            <div className="flex justify-between text-xs text-slate-300 mb-1">
-              <span>Recording Bitrate</span>
-              <span className="font-mono text-sky-300">{(recBitrate / 1000).toFixed(0)} Mbps</span>
-            </div>
-            <input
-              type="range"
-              disabled={telemetry.recActive}
-              min={4000}
-              max={40000}
-              step={1000}
-              value={recBitrate}
-              onChange={(e) => setRecBitrate(Number(e.target.value))}
-              className="w-full studio-slider"
-            />
-          </div>
+          <NumericSlider
+            label="Recording Bitrate"
+            disabled={telemetry.recActive}
+            value={Math.round(recBitrate / 1000)}
+            min={4}
+            max={40}
+            step={1}
+            unit="Mbps"
+            onChange={(mbps) => setRecBitrate(mbps * 1000)}
+          />
 
           <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
             <input
@@ -1037,10 +1007,12 @@ export const SettingsPage: React.FC<{
   settings: AppSettings;
   diagnostics: DiagnosticsReport | null;
   logs: string;
+  theme?: string;
+  onChangeTheme?: (t: "oled" | "glassmorphism" | "neumorphism" | "skeuomorphism" | "neobrutalism") => void;
   onUpdateSettings: (s: AppSettings) => void;
   onResetSettings: () => void;
   onRunDiagnostics: () => void;
-}> = ({ settings, diagnostics, logs, onUpdateSettings, onResetSettings, onRunDiagnostics }) => {
+}> = ({ settings, diagnostics, logs, theme = "oled", onChangeTheme, onUpdateSettings, onResetSettings, onRunDiagnostics }) => {
   const [section, setSection] = useState<"general" | "connection" | "performance" | "advanced">("general");
 
   return (
@@ -1093,6 +1065,35 @@ export const SettingsPage: React.FC<{
                 />
               </label>
             ))}
+          </div>
+
+          <div className="p-5 rounded-2xl bg-[#0D1017] border border-white/[0.07] space-y-3 text-xs">
+            <div className="text-sm font-semibold text-white">5-Style UI Theme</div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {(["oled", "glassmorphism", "neumorphism", "skeuomorphism", "neobrutalism"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => onChangeTheme?.(t)}
+                  className={`px-3 py-2 rounded-xl text-xs font-medium capitalize border transition ${
+                    theme === t
+                      ? "bg-sky-500/20 border-sky-400/50 text-sky-300"
+                      : "bg-white/[0.02] border-white/[0.07] text-slate-300 hover:bg-white/[0.05]"
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-5 rounded-2xl bg-[#0D1017] border border-white/[0.07] space-y-2.5 text-xs">
+            <div className="text-sm font-semibold text-white">Stream Deck Global Hotkeys</div>
+            <div className="space-y-1.5 text-slate-300">
+              <div className="flex justify-between"><span>Pop-Out Mirror Window</span><kbd className="px-2 py-0.5 rounded bg-black/50 border border-white/10 font-mono text-sky-300">Ctrl+Shift+M</kbd></div>
+              <div className="flex justify-between"><span>Take Snapshot</span><kbd className="px-2 py-0.5 rounded bg-black/50 border border-white/10 font-mono text-sky-300">F9</kbd></div>
+              <div className="flex justify-between"><span>Freeze / Pause Virtual Cam</span><kbd className="px-2 py-0.5 rounded bg-black/50 border border-white/10 font-mono text-sky-300">F10</kbd></div>
+              <div className="flex justify-between"><span>Toggle Phone Torch</span><kbd className="px-2 py-0.5 rounded bg-black/50 border border-white/10 font-mono text-sky-300">Ctrl+Shift+B</kbd></div>
+            </div>
           </div>
 
           <div className="p-5 rounded-2xl bg-[#0D1017] border border-white/[0.07] space-y-3 text-xs">

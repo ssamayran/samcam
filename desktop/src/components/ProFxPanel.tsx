@@ -114,21 +114,15 @@ export const ProFxPanel: React.FC<ProFxPanelProps> = ({ effects, onUpdateEffects
             className="w-4 h-4 accent-emerald-400 cursor-pointer"
           />
         </div>
-        <div>
-          <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-            <span>Gaze Redirection Strength</span>
-            <span className="font-mono text-emerald-300">{Math.round(effects.eyeContactStrength * 100)}%</span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={effects.eyeContactStrength}
-            onChange={(e) => onUpdateEffects({ eyeContactStrength: Number(e.target.value) })}
-            className="w-full studio-slider"
-          />
-        </div>
+        <NumericSlider
+          label="Gaze Redirection Strength"
+          value={Math.round(effects.eyeContactStrength * 100)}
+          min={0}
+          max={100}
+          step={5}
+          unit="%"
+          onChange={(v) => onUpdateEffects({ eyeContactStrength: v / 100 })}
+        />
       </div>
 
       {/* 3. Smart Auto-Lighting & Studio Relight */}
@@ -145,36 +139,24 @@ export const ProFxPanel: React.FC<ProFxPanelProps> = ({ effects, onUpdateEffects
             className="w-4 h-4 accent-amber-400 cursor-pointer"
           />
         </div>
-        <div>
-          <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-            <span>Key-Light Brightness</span>
-            <span className="font-mono text-amber-300">{Math.round(effects.autoLightStrength * 100)}%</span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={effects.autoLightStrength}
-            onChange={(e) => onUpdateEffects({ autoLightStrength: Number(e.target.value) })}
-            className="w-full studio-slider"
-          />
-        </div>
-        <div>
-          <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-            <span>Studio Warmth</span>
-            <span className="font-mono text-amber-300">{Math.round(effects.autoLightWarmth * 100)}%</span>
-          </div>
-          <input
-            type="range"
-            min={-1}
-            max={1}
-            step={0.05}
-            value={effects.autoLightWarmth}
-            onChange={(e) => onUpdateEffects({ autoLightWarmth: Number(e.target.value) })}
-            className="w-full studio-slider"
-          />
-        </div>
+        <NumericSlider
+          label="Key-Light Brightness"
+          value={Math.round(effects.autoLightStrength * 100)}
+          min={0}
+          max={100}
+          step={5}
+          unit="%"
+          onChange={(v) => onUpdateEffects({ autoLightStrength: v / 100 })}
+        />
+        <NumericSlider
+          label="Studio Warmth"
+          value={Math.round(effects.autoLightWarmth * 100)}
+          min={-100}
+          max={100}
+          step={5}
+          unit="%"
+          onChange={(v) => onUpdateEffects({ autoLightWarmth: v / 100 })}
+        />
       </div>
 
       {/* 4. Virtual PTZ & AI Auto-Framing */}
@@ -191,51 +173,34 @@ export const ProFxPanel: React.FC<ProFxPanelProps> = ({ effects, onUpdateEffects
             className="w-4 h-4 accent-violet-400 cursor-pointer"
           />
         </div>
-        <div>
-          <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-            <span>PTZ Zoom Level</span>
-            <span className="font-mono text-violet-300">{effects.autoFrameZoom.toFixed(2)}×</span>
-          </div>
-          <input
-            type="range"
-            min={1.0}
-            max={2.0}
-            step={0.05}
-            value={effects.autoFrameZoom}
-            onChange={(e) => onUpdateEffects({ autoFrameZoom: Number(e.target.value) })}
-            className="w-full studio-slider"
-          />
-        </div>
-        <div>
-          <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-            <span>Tracking Smoothness</span>
-            <span className="font-mono text-violet-300">{Math.round(effects.autoFrameSmoothness * 100)}%</span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={effects.autoFrameSmoothness}
-            onChange={(e) => onUpdateEffects({ autoFrameSmoothness: Number(e.target.value) })}
-            className="w-full studio-slider"
-          />
-        </div>
-        <div>
-          <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-            <span>Center Deadzone</span>
-            <span className="font-mono text-violet-300">{Math.round(effects.autoFrameDeadzone * 100)}%</span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={0.2}
-            step={0.01}
-            value={effects.autoFrameDeadzone}
-            onChange={(e) => onUpdateEffects({ autoFrameDeadzone: Number(e.target.value) })}
-            className="w-full studio-slider"
-          />
-        </div>
+        <NumericSlider
+          label="PTZ Zoom Level"
+          value={effects.autoFrameZoom}
+          min={1.0}
+          max={2.0}
+          step={0.05}
+          decimals={2}
+          unit="×"
+          onChange={(v) => onUpdateEffects({ autoFrameZoom: v })}
+        />
+        <NumericSlider
+          label="Tracking Smoothness"
+          value={Math.round(effects.autoFrameSmoothness * 100)}
+          min={0}
+          max={100}
+          step={5}
+          unit="%"
+          onChange={(v) => onUpdateEffects({ autoFrameSmoothness: v / 100 })}
+        />
+        <NumericSlider
+          label="Center Deadzone"
+          value={Math.round(effects.autoFrameDeadzone * 100)}
+          min={0}
+          max={20}
+          step={1}
+          unit="%"
+          onChange={(v) => onUpdateEffects({ autoFrameDeadzone: v / 100 })}
+        />
       </div>
 
       {/* 5. Color Grading / LUT Presets */}
@@ -259,21 +224,15 @@ export const ProFxPanel: React.FC<ProFxPanelProps> = ({ effects, onUpdateEffects
             </button>
           ))}
         </div>
-        <div>
-          <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-            <span>Subtle Film Grain</span>
-            <span className="font-mono text-pink-300">{Math.round(effects.filmGrain * 100)}%</span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={effects.filmGrain}
-            onChange={(e) => onUpdateEffects({ filmGrain: Number(e.target.value) })}
-            className="w-full studio-slider"
-          />
-        </div>
+        <NumericSlider
+          label="Subtle Film Grain"
+          value={Math.round(effects.filmGrain * 100)}
+          min={0}
+          max={100}
+          step={5}
+          unit="%"
+          onChange={(v) => onUpdateEffects({ filmGrain: v / 100 })}
+        />
       </div>
 
       {/* 6. Privacy & Quick Controls */}
@@ -333,21 +292,15 @@ export const ProFxPanel: React.FC<ProFxPanelProps> = ({ effects, onUpdateEffects
           </label>
         </div>
 
-        <div>
-          <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-            <span>Auto-Dim When Away (0 = Off)</span>
-            <span className="font-mono text-slate-300">{effects.autoPauseAwaySec}s</span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={30}
-            step={5}
-            value={effects.autoPauseAwaySec}
-            onChange={(e) => onUpdateEffects({ autoPauseAwaySec: Number(e.target.value) })}
-            className="w-full studio-slider"
-          />
-        </div>
+        <NumericSlider
+          label="Auto-Dim When Away (0 = Off)"
+          value={effects.autoPauseAwaySec}
+          min={0}
+          max={30}
+          step={5}
+          unit="s"
+          onChange={(v) => onUpdateEffects({ autoPauseAwaySec: Math.round(v) })}
+        />
       </div>
     </div>
   );

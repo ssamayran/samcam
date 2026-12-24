@@ -7,8 +7,10 @@ import {
   CameraUiControls,
   DiagnosticsReport,
   DiscoveredDevice,
+  FramingPreset,
   NavTab,
   PairedDevice,
+  StreamOverlayConfig,
   TelemetrySnapshot,
   VideoEffectConfig,
 } from "./types/samcam";
@@ -17,6 +19,7 @@ import { Sidebar } from "./components/Sidebar";
 import { PreviewCanvas } from "./components/PreviewCanvas";
 import { CameraControlPanel } from "./components/CameraControlPanel";
 import { ProFxPanel } from "./components/ProFxPanel";
+import { OverlaysPanel } from "./components/OverlaysPanel";
 import { BottomBar } from "./components/BottomBar";
 import {
   DashboardPage,
@@ -114,79 +117,151 @@ export function App() {
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot>(EMPTY_TELEMETRY);
   const [devices, setDevices] = useState<DiscoveredDevice[]>([]);
   const [pairedDevices, setPairedDevices] = useState<PairedDevice[]>([]);
-  const [effects, setEffects] = useState<VideoEffectConfig>({
-    bgMode: "off",
-    segEngine: "auto",
-    perfMode: "balanced",
-    blurIntensity: 0.55,
-    dimAmount: 0.5,
-    edgeSoftness: 0.35,
-    solidColor: "#00FF00",
-    bgMediaPath: "",
-    autoFrameEnabled: false,
-    autoFrameHeadroom: 0,
-    autoFrameZoom: 1.35,
-    flipH: false,
-    flipV: false,
-    mirrorPreview: false,
-    rotateDeg: 0,
+const DEFAULT_EFFECTS: VideoEffectConfig = {
+  bgMode: "off",
+  segEngine: "auto",
+  perfMode: "balanced",
+  blurIntensity: 0.55,
+  dimAmount: 0.5,
+  edgeSoftness: 0.35,
+  solidColor: "#00FF00",
+  bgMediaPath: "",
+  autoFrameEnabled: false,
+  autoFrameHeadroom: 0,
+  autoFrameZoom: 1.35,
+  flipH: false,
+  flipV: false,
+  mirrorPreview: false,
+  rotateDeg: 0,
+  brightness: 0,
+  contrast: 1,
+  saturation: 1,
+  gamma: 1,
+  sharpness: 0,
+  temperature: 0,
+  tint: 0,
+  virtualCamEnabled: true,
+  previewQuality: "high",
+  micGain: 1,
+  micMuted: false,
+  noiseSuppression: true,
+  skinSmoothEnabled: false,
+  skinSmoothIntensity: 0.45,
+  skinSmoothDetail: 0.65,
+  eyeContactEnabled: false,
+  eyeContactStrength: 0.5,
+  autoLightEnabled: false,
+  autoLightStrength: 0.4,
+  autoLightWarmth: 0.1,
+  autoFrameSmoothness: 0.75,
+  autoFrameDeadzone: 0.08,
+  lutPreset: "none",
+  filmGrain: 0,
+  privacyMode: "off",
+  autoPauseAwaySec: 0,
+  perfOverlay: false,
+};
+
+const DEFAULT_CONTROLS: CameraUiControls = {
+  resolution: "1920x1080",
+  fps: 60,
+  bitrateKbps: 12000,
+  useHevc: false,
+  qualityPreset: "ultra",
+  zoom: 1.0,
+  aeMode: "auto",
+  aeLock: false,
+  evIndex: 0,
+  iso: 400,
+  shutterNs: 16_666_666,
+  afMode: "continuous",
+  focusDistance: 0,
+  focusPeaking: false,
+  wbMode: "auto",
+  wbKelvin: 5500,
+  wbTint: 0,
+  torch: false,
+  hdr: false,
+  stabilization: "off",
+  faceDetect: false,
+};
+
+const DEFAULT_OVERLAYS: StreamOverlayConfig = {
+  showGrid: false,
+  showVertical9x16: false,
+  showCrosshair: false,
+  showSafeGuides: false,
+  showFaceBox: true,
+  showCornerStatus: true,
+  guideOpacity: 0.65,
+};
+
+const DEFAULT_PRESETS: FramingPreset[] = [
+  {
+    id: "builtin-wide",
+    name: "Wide Desk",
+    zoom: 1.0,
+    aeMode: "auto",
+    evIndex: 0,
+    iso: 400,
+    wbMode: "auto",
+    wbKelvin: 5500,
     brightness: 0,
-    contrast: 1,
-    saturation: 1,
-    gamma: 1,
-    sharpness: 0,
+    contrast: 1.04,
+    saturation: 1.05,
     temperature: 0,
-    tint: 0,
-    virtualCamEnabled: true,
-    previewQuality: "high",
-    micGain: 1,
-    micMuted: false,
-    noiseSuppression: true,
-    skinSmoothEnabled: false,
-    skinSmoothIntensity: 0.45,
-    skinSmoothDetail: 0.65,
-    eyeContactEnabled: false,
-    eyeContactStrength: 0.5,
-    autoLightEnabled: false,
-    autoLightStrength: 0.4,
-    autoLightWarmth: 0.1,
-    autoFrameSmoothness: 0.75,
-    autoFrameDeadzone: 0.08,
-    lutPreset: "none",
-    filmGrain: 0,
-    privacyMode: "off",
-    autoPauseAwaySec: 0,
-    perfOverlay: false,
-  });
+  },
+  {
+    id: "builtin-tight",
+    name: "Tight Face / Talking Head",
+    zoom: 1.45,
+    aeMode: "auto",
+    evIndex: 1,
+    iso: 400,
+    wbMode: "auto",
+    wbKelvin: 5600,
+    brightness: 0.04,
+    contrast: 1.08,
+    saturation: 1.06,
+    temperature: 0.05,
+  },
+  {
+    id: "builtin-warm",
+    name: "Night Warm Lamp Stream",
+    zoom: 1.2,
+    aeMode: "auto",
+    evIndex: 2,
+    iso: 600,
+    wbMode: "manual",
+    wbKelvin: 4600,
+    brightness: 0.06,
+    contrast: 1.12,
+    saturation: 1.1,
+    temperature: 0.12,
+  },
+];
+
+function loadJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(fallback) ? (Array.isArray(parsed) ? (parsed as T) : fallback) : { ...fallback, ...parsed };
+  } catch {
+    return fallback;
+  }
+}
+
+  const [effects, setEffects] = useState<VideoEffectConfig>(() => loadJson("samcam.effects", DEFAULT_EFFECTS));
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsReport | null>(null);
   const [logs, setLogs] = useState("");
   const [lastSavedPath, setLastSavedPath] = useState<string | null>(null);
   const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string; hint?: string } | null>(null);
 
-  const [controls, setControls] = useState<CameraUiControls>({
-    resolution: "1920x1080",
-    fps: 30,
-    bitrateKbps: 10000,
-    useHevc: false,
-    qualityPreset: "high",
-    zoom: 1.0,
-    aeMode: "auto",
-    aeLock: false,
-    evIndex: 0,
-    iso: 400,
-    shutterNs: 16_666_666,
-    afMode: "continuous",
-    focusDistance: 0,
-    focusPeaking: false,
-    wbMode: "auto",
-    wbKelvin: 5500,
-    wbTint: 0,
-    torch: false,
-    hdr: false,
-    stabilization: "off",
-    faceDetect: true,
-  });
+  const [controls, setControls] = useState<CameraUiControls>(() => loadJson("samcam.controls", DEFAULT_CONTROLS));
+  const [overlays, setOverlays] = useState<StreamOverlayConfig>(() => loadJson("samcam.overlays", DEFAULT_OVERLAYS));
+  const [presets, setPresets] = useState<FramingPreset[]>(() => loadJson("samcam.presets", DEFAULT_PRESETS));
 
   const notify = useCallback((kind: "ok" | "err", text: string, hint?: string) => {
     setToast({ kind, text, hint });
@@ -214,6 +289,14 @@ export function App() {
   }, [effects]);
 
   useEffect(() => {
+    localStorage.setItem("samcam.overlays", JSON.stringify(overlays));
+  }, [overlays]);
+
+  useEffect(() => {
+    localStorage.setItem("samcam.presets", JSON.stringify(presets));
+  }, [presets]);
+
+  useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("samcam.theme", theme);
   }, [theme]);
@@ -233,7 +316,7 @@ export function App() {
         setEffects((prev) => {
           const nextMode: "off" | "freeze" = prev.privacyMode === "freeze" ? "off" : "freeze";
           const next = { ...prev, privacyMode: nextMode };
-          invoke("set_effects", { effects: next }).catch(() => {});
+          invoke("update_effects_config", { config: next }).catch(() => {});
           notify("ok", nextMode === "freeze" ? "Frame Frozen (F10)" : "Frame Unfrozen (F10)");
           return next;
         });
@@ -241,7 +324,7 @@ export function App() {
         e.preventDefault();
         setControls((prev) => {
           const nextTorch = !prev.torch;
-          invoke("send_camera_control", { cmd: { cmd: "set_torch", torch: nextTorch } }).catch(() => {});
+          invoke("send_camera_control", { command: { cmd: "set_torch", torch: nextTorch } }).catch(() => {});
           notify("ok", nextTorch ? "Phone Torch ON" : "Phone Torch OFF");
           return { ...prev, torch: nextTorch };
         });
@@ -260,15 +343,23 @@ export function App() {
           invoke<PairedDevice[]>("get_paired_devices"),
         ]);
         setSettings(s);
-        setControls((prev) => ({
-          ...prev,
-          resolution: s.defaultResolution || prev.resolution,
-          fps: s.defaultFps || prev.fps,
-          bitrateKbps: s.defaultBitrateKbps || prev.bitrateKbps,
-          useHevc: s.defaultCodec === "hevc",
-          qualityPreset: s.qualityPreset || prev.qualityPreset,
-        }));
-        setEffects(eff);
+        const hadSavedControls = Boolean(localStorage.getItem("samcam.controls"));
+        if (!hadSavedControls) {
+          setControls((prev) => ({
+            ...prev,
+            resolution: s.defaultResolution || prev.resolution,
+            fps: s.defaultFps || prev.fps,
+            bitrateKbps: s.defaultBitrateKbps || prev.bitrateKbps,
+            useHevc: s.defaultCodec === "hevc",
+            qualityPreset: s.qualityPreset || prev.qualityPreset,
+          }));
+        }
+        const hasSavedEffects = Boolean(localStorage.getItem("samcam.effects"));
+        if (hasSavedEffects) {
+          invoke("update_effects_config", { config: loadJson("samcam.effects", eff) }).catch(() => {});
+        } else {
+          setEffects(eff);
+        }
         setPairedDevices(pd);
       } catch (e) {
         notify("err", String(e));
@@ -489,18 +580,52 @@ export function App() {
         </div>
       )}
 
-      <div className={`flex-1 flex min-h-0 ${isPortrait ? "flex-col" : "flex-row"}`}>
-        <Sidebar
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
-          recActive={telemetry.recActive}
-          connected={telemetry.connected}
-          width={leftSidebarWidth}
-          horizontal={isPortrait}
-        />
+      {pipMode && (
+        <div className="h-9 px-3 flex items-center justify-between bg-[#0A0C11] border-b border-white/10 shrink-0">
+          <span className="text-[11px] font-mono text-sky-300">
+            SAMCAM PiP · {telemetry.fps.toFixed(0)} FPS
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => {
+                const nextMode: "off" | "freeze" = effects.privacyMode === "freeze" ? "off" : "freeze";
+                handleUpdateEffects({ privacyMode: nextMode });
+              }}
+              className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
+                effects.privacyMode === "freeze"
+                  ? "bg-amber-500/20 border-amber-400/50 text-amber-300"
+                  : "bg-white/[0.05] border-white/10 text-slate-200"
+              }`}
+            >
+              {effects.privacyMode === "freeze" ? "Unfreeze" : "Freeze"}
+            </button>
+            <button
+              onClick={() => {
+                setPipMode(false);
+                invoke("set_pip_mode", { enabled: false }).catch(() => {});
+              }}
+              className="px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-[10px] font-semibold text-sky-300"
+            >
+              Expand
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className={`flex-1 flex min-h-0 ${isPortrait && !pipMode ? "flex-col" : "flex-row"}`}>
+        {!pipMode && (
+          <Sidebar
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            recActive={telemetry.recActive}
+            connected={telemetry.connected}
+            width={leftSidebarWidth}
+            horizontal={isPortrait}
+          />
+        )}
 
         {/* Left Sidebar Resize Handle (landscape only) */}
-        {!isPortrait && (
+        {!pipMode && !isPortrait && (
           <div
             role="separator"
             aria-orientation="vertical"
@@ -529,9 +654,11 @@ export function App() {
           <PreviewCanvas
             telemetry={telemetry}
             effects={effects}
+            overlays={overlays}
             audioEnabled={settings?.audioEnabled ?? false}
             devices={devices}
             focusPeaking={controls.focusPeaking}
+            onUpdateOverlays={(patch) => setOverlays((o) => ({ ...o, ...patch }))}
             onToggleFocusPeaking={() =>
               setControls((c) => ({ ...c, focusPeaking: !c.focusPeaking }))
             }
@@ -548,6 +675,7 @@ export function App() {
           />
 
           {/* Right / Bottom Drawer Resize Handle */}
+          {!pipMode && (
           <div
             role="separator"
             aria-orientation={isPortrait ? "horizontal" : "vertical"}
@@ -589,8 +717,10 @@ export function App() {
                 : "w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-sky-500/40 active:bg-sky-400/60 transition-colors"
             }
           />
+          )}
 
           {/* Persistent Right / Bottom Side Drawer */}
+          {!pipMode && (
           <div
             style={isPortrait ? { height: bottomDrawerHeight } : { width: rightSidebarWidth }}
             className={`shrink-0 bg-[#0B0D13] flex flex-col min-h-0 overflow-y-auto ${
@@ -615,6 +745,85 @@ export function App() {
                     onSwitchCamera={(cameraId) => sendControl({ cmd: "set_camera", cameraId })}
                     onUpdateStreamFormat={handleUpdateStreamFormat}
                     onUpdateEffects={handleUpdateEffects}
+                  />
+                </motion.div>
+              )}
+
+              {activeTab === "overlays" && (
+                <motion.div
+                  key="overlays"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  transition={{ duration: 0.12 }}
+                  className="flex-1 flex flex-col min-h-0"
+                >
+                  <OverlaysPanel
+                    overlays={overlays}
+                    controls={controls}
+                    effects={effects}
+                    focusPeaking={controls.focusPeaking}
+                    presets={presets}
+                    onUpdateOverlays={(patch) => setOverlays((o) => ({ ...o, ...patch }))}
+                    onToggleFocusPeaking={() =>
+                      setControls((c) => ({ ...c, focusPeaking: !c.focusPeaking }))
+                    }
+                    onUpdateEffects={handleUpdateEffects}
+                    onApplyPreset={(p) => {
+                      handleUpdateControls(
+                        {
+                          zoom: p.zoom,
+                          aeMode: p.aeMode,
+                          evIndex: p.evIndex,
+                          iso: p.iso,
+                          wbMode: p.wbMode,
+                          wbKelvin: p.wbKelvin,
+                        },
+                        { cmd: "set_zoom", zoom: p.zoom }
+                      );
+                      sendControl({
+                        cmd: "set_exposure",
+                        aeMode: p.aeMode,
+                        aeLock: controls.aeLock,
+                        evIndex: p.evIndex,
+                        iso: p.iso,
+                        shutterNs: controls.shutterNs,
+                      });
+                      sendControl({
+                        cmd: "set_white_balance",
+                        wbMode: p.wbMode,
+                        kelvin: p.wbKelvin,
+                        tint: controls.wbTint,
+                      });
+                      handleUpdateEffects({
+                        brightness: p.brightness,
+                        contrast: p.contrast,
+                        saturation: p.saturation,
+                        temperature: p.temperature,
+                      });
+                      notify("ok", `Applied preset: ${p.name}`);
+                    }}
+                    onSavePreset={(name) => {
+                      const entry: FramingPreset = {
+                        id: `user-${Date.now()}`,
+                        name,
+                        zoom: controls.zoom,
+                        aeMode: controls.aeMode,
+                        evIndex: controls.evIndex,
+                        iso: controls.iso,
+                        wbMode: controls.wbMode,
+                        wbKelvin: controls.wbKelvin,
+                        brightness: effects.brightness,
+                        contrast: effects.contrast,
+                        saturation: effects.saturation,
+                        temperature: effects.temperature,
+                      };
+                      setPresets((prev) => [entry, ...prev]);
+                      notify("ok", `Saved preset: ${name}`);
+                    }}
+                    onDeletePreset={(id) =>
+                      setPresets((prev) => prev.filter((item) => item.id !== id))
+                    }
                   />
                 </motion.div>
               )}
@@ -770,6 +979,8 @@ export function App() {
                 settings={settings}
                 diagnostics={diagnostics}
                 logs={logs}
+                theme={theme}
+                onChangeTheme={setTheme}
                 onUpdateSettings={async (s) => {
                   setSettings(s);
                   await invoke("update_settings", { settings: s });
@@ -785,9 +996,11 @@ export function App() {
             )}
             </AnimatePresence>
           </div>
+          )}
         </main>
       </div>
 
+      {!pipMode && (
       <BottomBar
         telemetry={telemetry}
         effects={effects}
@@ -819,6 +1032,7 @@ export function App() {
           setEffects((e) => ({ ...e, virtualCamEnabled: next }));
         }}
       />
+      )}
     </div>
   );
 }
