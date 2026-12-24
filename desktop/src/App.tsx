@@ -87,6 +87,14 @@ const EMPTY_TELEMETRY: TelemetrySnapshot = {
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("studio");
+  const [leftSidebarWidth, setLeftSidebarWidth] = useState<number>(() => {
+    const saved = Number(localStorage.getItem("samcam.leftSidebarWidth"));
+    return Number.isFinite(saved) && saved >= 160 && saved <= 320 ? saved : 208;
+  });
+  const [rightSidebarWidth, setRightSidebarWidth] = useState<number>(() => {
+    const saved = Number(localStorage.getItem("samcam.rightSidebarWidth"));
+    return Number.isFinite(saved) && saved >= 320 && saved <= 640 ? saved : 400;
+  });
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot>(EMPTY_TELEMETRY);
   const [devices, setDevices] = useState<DiscoveredDevice[]>([]);
   const [pairedDevices, setPairedDevices] = useState<PairedDevice[]>([]);
@@ -372,6 +380,10 @@ export function App() {
         telemetry={telemetry}
         onOpenSettings={() => setActiveTab("settings")}
         onSelectTab={setActiveTab}
+        onToggleMirror={() => {
+          const nextMode = telemetry.accessMode === "screen_mirror" ? "direct_camera" : "screen_mirror";
+          sendControl({ cmd: "set_access_mode", accessMode: nextMode });
+        }}
       />
 
       {/* Global Error / Recovery Banner */}
@@ -411,6 +423,30 @@ export function App() {
           onSelectTab={setActiveTab}
           recActive={telemetry.recActive}
           connected={telemetry.connected}
+          width={leftSidebarWidth}
+        />
+
+        {/* Left Sidebar Resize Handle */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            const startX = e.clientX;
+            const startW = leftSidebarWidth;
+            const onMove = (ev: MouseEvent) => {
+              const next = Math.max(160, Math.min(320, startW + (ev.clientX - startX)));
+              setLeftSidebarWidth(next);
+              localStorage.setItem("samcam.leftSidebarWidth", String(next));
+            };
+            const onUp = () => {
+              window.removeEventListener("mousemove", onMove);
+              window.removeEventListener("mouseup", onUp);
+            };
+            window.addEventListener("mousemove", onMove);
+            window.addEventListener("mouseup", onUp);
+          }}
+          className="w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-sky-500/40 active:bg-sky-400/60 transition-colors"
         />
 
         <main className="flex-1 flex min-w-0 min-h-0">
@@ -425,6 +461,7 @@ export function App() {
               setControls((c) => ({ ...c, focusPeaking: !c.focusPeaking }))
             }
             onTapToFocus={(x, y) => sendControl({ cmd: "tap_to_focus", x, y })}
+            onMirrorTouch={(nx, ny, act) => sendControl({ cmd: "touch_event", nx, ny, act })}
             onConnectDevice={(id) => handleConnectDevice(id)}
             onZoomWheel={(delta) => {
               const cap = telemetry.cameras.find((c) => c.id === telemetry.activeCameraId);
@@ -435,8 +472,34 @@ export function App() {
             }}
           />
 
+          {/* Right Sidebar Resize Handle */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              const startX = e.clientX;
+              const startW = rightSidebarWidth;
+              const onMove = (ev: MouseEvent) => {
+                const next = Math.max(320, Math.min(640, startW - (ev.clientX - startX)));
+                setRightSidebarWidth(next);
+                localStorage.setItem("samcam.rightSidebarWidth", String(next));
+              };
+              const onUp = () => {
+                window.removeEventListener("mousemove", onMove);
+                window.removeEventListener("mouseup", onUp);
+              };
+              window.addEventListener("mousemove", onMove);
+              window.addEventListener("mouseup", onUp);
+            }}
+            className="w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-sky-500/40 active:bg-sky-400/60 transition-colors"
+          />
+
           {/* Persistent Right-Hand Side Drawer */}
-          <div className="w-[400px] shrink-0 border-l border-white/[0.07] bg-[#0B0D13] flex flex-col min-h-0 overflow-y-auto">
+          <div
+            style={{ width: rightSidebarWidth }}
+            className="shrink-0 border-l border-white/[0.07] bg-[#0B0D13] flex flex-col min-h-0 overflow-y-auto"
+          >
             <AnimatePresence mode="wait">
               {activeTab === "studio" && (
                 <motion.div

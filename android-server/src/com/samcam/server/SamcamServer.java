@@ -350,6 +350,10 @@ public final class SamcamServer {
                 }
             }
             sendTelemetry();
+        } else if ("touch_event".equals(action)) {
+            if ("screen_mirror".equals(activeAccessMode)) {
+                handleTouchEvent(cmd);
+            }
         } else if ("shutdown".equals(action)) {
             running.set(false);
             closeActiveClientLocked();
@@ -419,5 +423,47 @@ public final class SamcamServer {
             }
         } catch (Throwable ignored) {}
         return -1;
+    }
+
+    private long touchDownTimeMs = 0;
+
+    private void handleTouchEvent(JSONObject cmd) {
+        try {
+            double nx = Math.max(0.0, Math.min(1.0, cmd.optDouble("nx", 0.5)));
+            double ny = Math.max(0.0, Math.min(1.0, cmd.optDouble("ny", 0.5)));
+            String act = cmd.optString("act", "down");
+            int dispW = 1080;
+            int dispH = 2400;
+            try {
+                android.view.WindowManager wm = (android.view.WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+                if (wm != null) {
+                    android.graphics.Point pt = new android.graphics.Point();
+                    wm.getDefaultDisplay().getRealSize(pt);
+                    if (pt.x > 0 && pt.y > 0) { dispW = pt.x; dispH = pt.y; }
+                }
+            } catch (Throwable ignored) {}
+
+            float x = (float) (nx * dispW);
+            float y = (float) (ny * dispH);
+            long now = android.os.SystemClock.uptimeMillis();
+            int actionCode = android.view.MotionEvent.ACTION_DOWN;
+            if ("down".equals(act)) {
+                touchDownTimeMs = now;
+                actionCode = android.view.MotionEvent.ACTION_DOWN;
+            } else if ("move".equals(act)) {
+                actionCode = android.view.MotionEvent.ACTION_MOVE;
+            } else if ("up".equals(act)) {
+                actionCode = android.view.MotionEvent.ACTION_UP;
+            }
+
+            android.view.MotionEvent ev = android.view.MotionEvent.obtain(
+                touchDownTimeMs > 0 ? touchDownTimeMs : now, now, actionCode, x, y, 0
+            );
+            ev.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            Class<?> imCls = Class.forName("android.hardware.input.InputManager");
+            Object im = imCls.getMethod("getInstance").invoke(null);
+            imCls.getMethod("injectInputEvent", android.view.InputEvent.class, int.class).invoke(im, ev, 0);
+            ev.recycle();
+        } catch (Throwable ignored) {}
     }
 }

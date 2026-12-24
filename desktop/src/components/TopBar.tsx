@@ -1,14 +1,15 @@
 import React from "react";
-import { Usb, Wifi, WifiOff, Settings, Cpu, Activity, Battery } from "lucide-react";
+import { Usb, Wifi, WifiOff, Settings, Cpu, Activity, Battery, Smartphone } from "lucide-react";
 import { TelemetrySnapshot, NavTab } from "../types/samcam";
 
 interface TopBarProps {
   telemetry: TelemetrySnapshot;
   onOpenSettings: () => void;
   onSelectTab: (tab: NavTab) => void;
+  onToggleMirror: () => void;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ telemetry, onOpenSettings, onSelectTab }) => {
+export const TopBar: React.FC<TopBarProps> = ({ telemetry, onOpenSettings, onSelectTab, onToggleMirror }) => {
   const isUsb = telemetry.connectionMode === "USB";
   const isWifi = telemetry.connectionMode === "Wi-Fi";
 
@@ -111,6 +112,21 @@ export const TopBar: React.FC<TopBarProps> = ({ telemetry, onOpenSettings, onSel
             </>
           )}
         </div>
+
+        {/* On-Demand Phone Screen Mirror Toggle */}
+        <button
+          onClick={onToggleMirror}
+          disabled={!telemetry.connected}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+            telemetry.accessMode === "screen_mirror"
+              ? "bg-amber-500/15 border-amber-400/40 text-amber-300"
+              : "bg-white/[0.03] border-white/[0.07] text-slate-300 hover:text-white hover:bg-white/[0.06] disabled:opacity-40"
+          }`}
+          title="Switch between Direct Camera2 and Phone Screen Mirror (with mouse control)"
+        >
+          <Smartphone className="w-3.5 h-3.5" />
+          {telemetry.accessMode === "screen_mirror" ? "MIRROR ON" : "Mirror Screen"}
+        </button>
 
         {/* Virtual Cam live indicator */}
         <button

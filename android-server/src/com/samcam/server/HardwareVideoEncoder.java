@@ -67,7 +67,7 @@ public final class HardwareVideoEncoder {
         format.setInteger(MediaFormat.KEY_BIT_RATE, bitrateBps);
         format.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
         format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
-        format.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR);
+        format.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR);
         format.setInteger(MediaFormat.KEY_PRIORITY, 0);
         if (Build.VERSION.SDK_INT >= 29) {
             format.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0);
@@ -75,10 +75,15 @@ public final class HardwareVideoEncoder {
         if (Build.VERSION.SDK_INT >= 30) {
             format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1);
         }
-        format.setInteger(MediaFormat.KEY_OPERATING_RATE, fps);
+        format.setInteger(MediaFormat.KEY_OPERATING_RATE, fps * 2);
 
         MediaCodec mc = createPreferredEncoder(mime);
-        mc.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+        try {
+            mc.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+        } catch (Throwable t) {
+            format.setInteger(MediaFormat.KEY_OPERATING_RATE, fps);
+            mc.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+        }
         Surface surf = mc.createInputSurface();
         mc.start();
 

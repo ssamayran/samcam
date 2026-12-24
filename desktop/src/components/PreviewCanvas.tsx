@@ -22,6 +22,7 @@ interface PreviewCanvasProps {
   focusPeaking: boolean;
   onToggleFocusPeaking: () => void;
   onTapToFocus: (nx: number, ny: number) => void;
+  onMirrorTouch?: (nx: number, ny: number, act: "down" | "move" | "up") => void;
   onConnectDevice: (deviceId: string) => void;
   onZoomWheel: (delta: number) => void;
 }
@@ -36,6 +37,7 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
   focusPeaking,
   onToggleFocusPeaking,
   onTapToFocus,
+  onMirrorTouch,
   onConnectDevice,
   onZoomWheel,
 }) => {
@@ -189,8 +191,38 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
         >
           <canvas
             ref={canvasRef}
-            onClick={handleCanvasClick}
-            className="max-w-full max-h-full object-contain cursor-crosshair block"
+            onClick={(e) => {
+              if (telemetry.accessMode !== "screen_mirror") {
+                handleCanvasClick(e);
+              }
+            }}
+            onMouseDown={(e) => {
+              if (telemetry.accessMode === "screen_mirror" && onMirrorTouch && canvasRef.current) {
+                const r = canvasRef.current.getBoundingClientRect();
+                const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+                const ny = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
+                onMirrorTouch(nx, ny, "down");
+              }
+            }}
+            onMouseMove={(e) => {
+              if (telemetry.accessMode === "screen_mirror" && e.buttons === 1 && onMirrorTouch && canvasRef.current) {
+                const r = canvasRef.current.getBoundingClientRect();
+                const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+                const ny = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
+                onMirrorTouch(nx, ny, "move");
+              }
+            }}
+            onMouseUp={(e) => {
+              if (telemetry.accessMode === "screen_mirror" && onMirrorTouch && canvasRef.current) {
+                const r = canvasRef.current.getBoundingClientRect();
+                const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+                const ny = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
+                onMirrorTouch(nx, ny, "up");
+              }
+            }}
+            className={`max-w-full max-h-full object-contain block ${
+              telemetry.accessMode === "screen_mirror" ? "cursor-pointer" : "cursor-crosshair"
+            }`}
           />
 
           {/* Rule of Thirds Grid Overlay */}

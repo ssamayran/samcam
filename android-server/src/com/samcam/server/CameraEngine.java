@@ -63,7 +63,7 @@ public final class CameraEngine {
         public boolean torch = false;
         public boolean hdr = false;
         public String stabilization = "off";
-        public boolean faceDetect = true;
+        public boolean faceDetect = false;
     }
 
     private static final int[][] CANDIDATE_SIZES = {
@@ -496,18 +496,33 @@ public final class CameraEngine {
         Range<Integer>[] ranges = cc.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
         Range<Integer> bestRange = new Range<>(state.fps, state.fps);
         if (ranges != null) {
-            int bestScore = Integer.MAX_VALUE;
+            Range<Integer> exact = null;
             for (Range<Integer> r : ranges) {
-                if (r.getLower() <= state.fps && r.getUpper() >= state.fps) {
-                    int score = Math.abs(r.getUpper() - state.fps) + Math.abs(r.getLower() - state.fps);
-                    if (score < bestScore) {
-                        bestScore = score;
-                        bestRange = r;
+                if (r.getLower() == state.fps && r.getUpper() == state.fps) {
+                    exact = r;
+                    break;
+                }
+            }
+            if (exact != null) {
+                bestRange = exact;
+            } else {
+                int bestLower = -1;
+                int bestSpan = Integer.MAX_VALUE;
+                for (Range<Integer> r : ranges) {
+                    if (r.getLower() <= state.fps && r.getUpper() >= state.fps) {
+                        int span = r.getUpper() - r.getLower();
+                        if (r.getLower() > bestLower || (r.getLower() == bestLower && span < bestSpan)) {
+                            bestLower = r.getLower();
+                            bestSpan = span;
+                            bestRange = r;
+                        }
                     }
                 }
             }
         }
         builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, bestRange);
+        long frameDurationNs = 1_000_000_000L / Math.max(1, state.fps);
+        builder.set(CaptureRequest.SENSOR_FRAME_DURATION, frameDurationNs);
 
         float minZ = cap != null ? cap.minZoom : 1.0f;
         float maxZ = cap != null ? cap.maxZoom : 1.0f;
@@ -528,7 +543,8 @@ public final class CameraEngine {
         if ("manual".equals(state.aeMode) && cap != null && cap.supportsManualExposure) {
             builder.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF);
             builder.set(CaptureRequest.SENSOR_SENSITIVITY, Math.max(cap.isoMin, Math.min(cap.isoMax, state.iso)));
-            builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, Math.max(cap.shutterMinNs, Math.min(cap.shutterMaxNs, state.shutterNs)));
+            long maxExpNs = Math.min(cap.shutterMaxNs, frameDurationNs);
+            builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, Math.max(cap.shutterMinNs, Math.min(maxExpNs, state.shutterNs)));
         } else {
             builder.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_ON);
             if (cap != null && cap.supportsExposureComp) {
@@ -586,8 +602,14 @@ public final class CameraEngine {
                 "eis".equals(state.stabilization) ? CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON : CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
         }
 
-        if (state.faceDetect && cap != null && cap.supportsFaceDetection) {
+        builder.set(CaptureRequest.NOISE_REDUCTION_MODE, CameraMetadata.NOISE_REDUCTION_MODE_FAST);
+        builder.set(CaptureRequest.EDGE_MODE, CameraMetadata.EDGE_MODE_FAST);
+        builder.set(CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE, CameraMetadata.COLOR_CORRECTION_ABERRATION_MODE_OFF);
+
+        if (state.faceDetect && state.fps < 60 && cap != null && cap.supportsFaceDetection) {
             builder.set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE);
+        } else {
+            builder.set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF);
         }
     }
 
